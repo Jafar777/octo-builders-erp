@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Gift, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { Gift, Lock, LockOpen, Plus, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { api, errorText } from "@/lib/clientApi";
 import { formatDateTime } from "@/lib/formatTime";
 import Avatar from "@/components/erp/ui/Avatar";
-import Modal from "@/components/erp/ui/Modal";
 import { Button, Card, ErrorText, Input, PageHeader, Select, Toggle } from "@/components/erp/ui/fields";
 import { hm, money, MonthPicker } from "@/components/erp/hr/hrUi";
 import PersonMonth from "@/components/erp/hr/PersonMonth";
@@ -286,7 +285,11 @@ export default function HrCenter({ initialMonth }) {
   const perms = useMemo(() => user?.permissions || [], [user]);
   // HR manages each employee (attendance, profile, salary, documents) from their file on
   // the staff page; department heads only get a read-only look at the month.
-  const openPerson = (staff) => (perms.includes("attendance.manage") ? router.push(`/dashboard/staff?person=${staff.id}`) : setViewing(staff));
+  const openPerson = (staff) => {
+    if (perms.includes("attendance.manage")) return router.push(`/dashboard/staff?person=${staff.id}`);
+    setViewing(staff);
+    setTimeout(() => document.getElementById("hr-person-month")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   // Older notifications link to /dashboard/hr?person=<id>.
   const personParam = searchParams.get("person");
   useEffect(() => {
@@ -309,6 +312,7 @@ export default function HrCenter({ initialMonth }) {
     api("/api/messages/people").then((d) => setDepartments(d.departments)).catch(() => {});
   }, [loadSettings]);
 
+  const ownOnly = Boolean(data && data.rows.length === 1 && data.rows[0].staff.id === user?.id && !perms.includes("attendance.manage"));
   const lookups = { dep: (id) => departments.find((d) => d.id === id)?.name?.[lang] || "—" };
   const visibleTabs = hrTabsOf(user);
   const tab = visibleTabs.includes(picked) ? picked : visibleTabs[0];
@@ -320,8 +324,28 @@ export default function HrCenter({ initialMonth }) {
       {tab === "attendance" &&
         (data ? (
           <div className="animate-fade-up space-y-4">
-            {data.permissions.salaryLocked && <SalaryUnlock compact onUnlocked={load} />}
-            <Overview data={data} lookups={lookups} onOpen={openPerson} payroll={data.permissions.payroll} />
+            {/* Someone who sees only themselves gets their month straight away, with no
+                table row to open (CEO change request #37); it has its own salary lock. */}
+            {!ownOnly && data.permissions.salaryLocked && <SalaryUnlock compact onUnlocked={load} />}
+            {ownOnly ? (
+              <Card>
+                <PersonMonth userId={user.id} month={month} />
+              </Card>
+            ) : (
+              <Overview data={data} lookups={lookups} onOpen={openPerson} payroll={data.permissions.payroll} />
+            )}
+            {/* A department head's look at one person opens under the table, not in a window. */}
+            {viewing && (
+              <Card id="hr-person-month">
+                <div className="mb-3 flex items-center gap-3">
+                  <h2 className="flex-1 font-semibold">{viewing.name}</h2>
+                  <button type="button" onClick={() => setViewing(null)} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white" aria-label={t("common.close")}>
+                    <X size={16} />
+                  </button>
+                </div>
+                <PersonMonth userId={viewing.id} month={month} />
+              </Card>
+            )}
           </div>
         ) : (
           <SkeletonTable rows={8} cols={7} />
@@ -338,9 +362,6 @@ export default function HrCenter({ initialMonth }) {
       {tab === "devices" && <FingerprintCenter />}
       {tab === "rules" && settings && <Rules settings={settings} onSaved={() => { loadSettings(); load(); }} />}
 
-      <Modal open={Boolean(viewing)} onClose={() => setViewing(null)} title={viewing?.name || ""} wide>
-        {viewing && <PersonMonth userId={viewing.id} month={month} />}
-      </Modal>
     </div>
   );
 }

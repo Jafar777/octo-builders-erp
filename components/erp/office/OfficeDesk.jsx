@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, CheckCheck, Plus } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, errorText, peekApi } from "@/lib/clientApi";
-import { ADMIN_REQUEST_TYPES, isOpen } from "@/lib/office";
+import { ADMIN_REQUEST_CHOICES, isOpen } from "@/lib/office";
 import Modal from "@/components/erp/ui/Modal";
 import { Button, ErrorText, PageHeader } from "@/components/erp/ui/fields";
 import { SkeletonList } from "@/components/erp/ui/Loading";
@@ -112,7 +112,7 @@ export default function OfficeDesk({ tab, canUseOffice = false }) {
 
 function AskOffice({ onSaved, onCancel }) {
   const { t } = useLanguage();
-  const [f, setF] = useState({ adminType: "salary_certificate", title: "", details: "" });
+  const [f, setF] = useState({ adminType: "supplies", title: "", details: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -132,7 +132,7 @@ function AskOffice({ onSaved, onCancel }) {
     <div className="space-y-3">
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-1.5">
-        {ADMIN_REQUEST_TYPES.map((k) => (
+        {ADMIN_REQUEST_CHOICES.map((k) => (
           <button
             key={k}
             type="button"

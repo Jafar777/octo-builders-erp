@@ -94,8 +94,9 @@ export default function MyTasks({ meId }) {
     tab === "active"
       ? [
           { key: "working", list: groups.active.filter((x) => x.status !== "todo") },
-          { key: "revisions", list: groups.active.filter((x) => x.status === "todo" && x.kind === "revision") },
+          // Colleagues waiting for help come right after the work going on (CEO change request #18).
           { key: "helpRequests", list: groups.active.filter((x) => x.status === "todo" && x.kind === "help") },
+          { key: "revisions", list: groups.active.filter((x) => x.status === "todo" && x.kind === "revision") },
           { key: "ready", list: groups.active.filter((x) => x.status === "todo" && !["revision", "help"].includes(x.kind)) },
         ]
       : tab === LOG

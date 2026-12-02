@@ -18,6 +18,10 @@ export const StageSchema = new mongoose.Schema(
     // Projects with rows (spaces / sheets): an optional stage is only worked where it was
     // given work (lib/projectRows.js); the others go through every row.
     optional: { type: Boolean, default: false },
+    // Who usually does this stage, and its planned working hours (CEO change requests
+    // #19, #25): a new task in the stage starts with them.
+    assignee: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    hours: { type: Number, default: 0 },
   },
   { _id: false }
 );

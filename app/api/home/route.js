@@ -74,9 +74,11 @@ export async function GET() {
     (async () => {
       const [me] = await hrStaff({ _id: user.id });
       if (!me) return;
-      const att = withActualHours(await attendanceForMonth([me], month, settings), await tasksForMonth(month, [me.id], settings.hr.timezone))[me.id];
+      const att = withActualHours(await attendanceForMonth([me], month, settings), await tasksForMonth(month, [me.id], settings.hr.timezone), settings.hr.timezone)[me.id];
       const s = att?.summary;
-      if (s) out.myMonth = { worked: s.workedHours, actual: s.actualHours, required: s.requiredToDate, efficiency: s.efficiency, warnings: s.warnings, late: s.lateCount, overtime: s.overtimeHours };
+      // requiredMonth: the whole month's required hours (CEO change request #43: "hours
+      // worked since the start of the month out of the month's required hours").
+      if (s) out.myMonth = { worked: s.workedHours, actual: s.actualHours, required: s.requiredToDate, requiredMonth: s.requiredHours, efficiency: s.efficiency, warnings: s.warnings, late: s.lateCount, overtime: s.overtimeHours, exempt: Boolean(me.attendanceExempt) };
     })()
   );
   jobs.push(
@@ -100,6 +102,23 @@ export async function GET() {
 
   // --- managers: projects at risk + who's in today
   if (can("analytics.view")) {
+    // Work and project counts for the overview's cards (CEO change request #29), in the
+    // departments (or company) they see.
+    jobs.push(
+      (async () => {
+        const from = new Date(`${month}-01T00:00:00Z`);
+        const [running, waitingReview, doneMonth, rejectedMonth, onHold, finishedMonth, newProjectsMonth] = await Promise.all([
+          Task.countDocuments({ ...deptFilter, status: "in_progress" }),
+          Task.countDocuments({ ...deptFilter, status: "submitted" }),
+          Task.countDocuments({ ...deptFilter, status: { $in: ["approved", "done"] }, reviewedAt: { $gte: from } }),
+          Task.countDocuments({ ...deptFilter, status: "rejected", reviewedAt: { $gte: from } }),
+          WorkProject.countDocuments({ ...deptFilter, status: "on_hold" }),
+          WorkProject.countDocuments({ ...deptFilter, finishedAt: { $gte: from } }),
+          WorkProject.countDocuments({ ...deptFilter, createdAt: { $gte: from } }),
+        ]);
+        out.work = { running, waitingReview, doneMonth, rejectedMonth, onHold, finishedMonth, newProjectsMonth };
+      })()
+    );
     jobs.push(
       (async () => {
         const projects = await WorkProject.find({ ...deptFilter, status: { $in: ["active", "on_hold"] } }).lean();
@@ -173,6 +192,10 @@ export async function GET() {
           receivedYear: f.totals.received,
           netYear: f.totals.netProfit,
           monthNet: m?.net ?? 0,
+          // More numbers for the overview's cards (CEO change request #29).
+          monthIncome: m?.income ?? 0,
+          monthCosts: m ? (m.projectExpenses || 0) + (m.opex || 0) + (m.salaries || 0) : 0,
+          cash: f.funds.reduce((a, x) => a + (x.balance || 0), 0),
           overBudget: f.projects.filter((p) => p.overBudget).length,
         };
       })()

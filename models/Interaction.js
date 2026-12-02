@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { CHANNELS } from "@/lib/office";
+import { ATTACHMENT_SCHEMA, CHANNELS } from "@/lib/office";
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -20,6 +20,7 @@ const InteractionSchema = new mongoose.Schema(
     callback: { type: Boolean, default: false },
     callbackDoneAt: { type: Date, default: null },
     item: { type: ObjectId, ref: "OfficeItem", default: null }, // the follow-up it started
+    attachments: ATTACHMENT_SCHEMA,
     at: { type: Date, default: Date.now },
     by: { type: ObjectId, ref: "User", required: true },
   },

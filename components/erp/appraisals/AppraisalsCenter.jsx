@@ -65,6 +65,7 @@ export default function AppraisalsCenter() {
 
       {(tab === "mine" || tab === "team") && data?.reviews && (
         <div className="space-y-3">
+          <p className="text-sm text-white/60">{t(tab === "mine" ? "erp.appraisals.mineHint" : "erp.appraisals.teamHint")}</p>
           {!data.reviews.length && <EmptyState compact text={t("erp.appraisals.none")} />}
           {data.reviews.map((r) => (
             <ReviewCard key={r.id} r={r} mode={tab} onOpen={() => setOpen(r)} />
@@ -166,6 +167,18 @@ function ReviewCard({ r, mode, onOpen }) {
         <p className="text-xs text-white/60">
           {mode === "mine" ? t("erp.appraisals.by", { name: r.reviewerName }) : r.cycle?.name}
           {r.cycle?.dueDate && ` · ${t("erp.appraisals.due", { date: r.cycle.dueDate })}`}
+        </p>
+        {/* Who rates whom, step by step (CEO change request #39). */}
+        <p className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+          {r.cycle?.selfReview && (
+            <span className={`rounded-full px-2 py-0.5 ${r.self.at ? "bg-emerald-500/15 text-emerald-200" : "bg-white/5 text-white/55"}`}>
+              1 · {t("erp.appraisals.stepSelf")}: {t(r.self.at ? "erp.appraisals.stepDone" : "erp.appraisals.stepWaiting")}
+            </span>
+          )}
+          <span className={`rounded-full px-2 py-0.5 ${r.manager.at ? "bg-emerald-500/15 text-emerald-200" : "bg-white/5 text-white/55"}`}>
+            {r.cycle?.selfReview ? "2 · " : ""}
+            {t("erp.appraisals.stepManager")}: {t(r.manager.at ? "erp.appraisals.stepDone" : "erp.appraisals.stepWaiting")}
+          </span>
         </p>
       </div>
       {r.manager.at ? (

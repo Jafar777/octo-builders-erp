@@ -7,6 +7,7 @@ import { api, errorText } from "@/lib/clientApi";
 import { useToast } from "@/components/erp/ui/Feedback";
 import { CHANNELS } from "@/lib/office";
 import { DueChips, inputCls, PickSelect, TargetSelect } from "@/components/erp/office/officeUi";
+import { MediaPicker } from "@/components/erp/office/OfficeMedia";
 
 const TYPES = [
   { key: "call", icon: Phone },
@@ -20,7 +21,7 @@ const TYPES = [
   { key: "inquiry", icon: Sparkles },
 ];
 const SOURCES = ["referral", "website", "social", "walk_in", "repeat", "other"];
-const blank = { text: "", details: "", client: "", project: "", person: "", department: "", due: "", priority: "normal", channel: "call_in", callback: false, nextStep: "", contactName: "", contactPhone: "", source: "other", time: "10:00", link: "" };
+const blank = { text: "", details: "", client: "", project: "", person: "", department: "", due: "", priority: "normal", channel: "call_in", callback: false, nextStep: "", contactName: "", contactPhone: "", source: "other", time: "10:00", link: "", people: [], everyone: false, attachments: [] };
 
 // The office's quick capture (POST /api/office/capture): pick what it is, type one line,
 // Enter. The few extras each type needs sit in one row under it.
@@ -175,8 +176,39 @@ export default function QuickCapture({ lookup, onSaved, autoFocus = false }) {
           <>
             <DueChips value={f.due || "today"} onChange={set("due")} allowNone={false} />
             <input type="time" value={f.time} onChange={(e) => set("time")(e.target.value)} aria-label={t("erp.office.time")} className={`${inputCls} w-28 [color-scheme:dark]`} />
-            <PickSelect value={f.person} onChange={set("person")} list={lookup.people} placeholder={t("erp.office.pick.participant")} className="sm:w-48" />
+            {/* Several people, a whole department, or everyone (CEO change request #10). */}
+            {!f.everyone && (
+              <PickSelect
+                value=""
+                onChange={(id) => id && !f.people.includes(id) && set("people")([...f.people, id])}
+                list={lookup.people.filter((p) => !f.people.includes(p.id))}
+                placeholder={t("erp.office.pick.participant")}
+                className="sm:w-48"
+              />
+            )}
+            {!f.everyone && lookup.departments?.length > 0 && (
+              <PickSelect
+                value=""
+                onChange={(dept) => dept && set("people")([...new Set([...f.people, ...lookup.people.filter((p) => p.department === dept).map((p) => p.id)])])}
+                list={lookup.departments}
+                placeholder={t("erp.office.meetings.addDepartment")}
+                className="sm:w-44"
+              />
+            )}
+            <label className="flex items-center gap-2 text-xs text-white/80">
+              <input type="checkbox" checked={f.everyone} onChange={(e) => set("everyone")(e.target.checked)} className="accent-[#f68b1f]" />
+              {t("erp.office.meetings.everyone")}
+            </label>
             <PickSelect value={f.client} onChange={set("client")} list={lookup.clients} placeholder={t("erp.office.pick.client")} className="sm:w-48" />
+            {!f.everyone && f.people.length > 0 && (
+              <div className="flex basis-full flex-wrap gap-1.5">
+                {f.people.map((id) => (
+                  <button key={id} type="button" onClick={() => set("people")(f.people.filter((x) => x !== id))} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white hover:bg-red-500/20">
+                    {lookup.people.find((p) => p.id === id)?.name || "…"} ×
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
         {(type === "incoming" || type === "outgoing") && (
@@ -200,6 +232,12 @@ export default function QuickCapture({ lookup, onSaved, autoFocus = false }) {
           </>
         )}
       </div>
+      {/* Files, pictures, voice notes and links (CEO change request #13). */}
+      {type !== "inquiry" && (
+        <div className="mt-3">
+          <MediaPicker value={f.attachments} onChange={set("attachments")} />
+        </div>
+      )}
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
     </div>
   );

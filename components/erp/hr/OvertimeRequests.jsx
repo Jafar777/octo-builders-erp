@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteOrderButton from "@/components/erp/orders/DeleteOrderButton";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Clock, Timer, Trash2, XCircle } from "lucide-react";
@@ -11,7 +12,7 @@ import TraineeBadge from "@/components/erp/ui/TraineeBadge";
 import { Button, Card, ErrorText, Input, PageHeader } from "@/components/erp/ui/fields";
 import { SkeletonList } from "@/components/erp/ui/Loading";
 import { MonthPicker } from "@/components/erp/hr/hrUi";
-import { ordersChanged } from "@/components/erp/orders/ordersChanged";
+import { ORDERS_CHANGED, ordersChanged } from "@/components/erp/orders/ordersChanged";
 import { useConfirm, useToast } from "@/components/erp/ui/Feedback";
 import { Checkbox, EmptyState, TableToolbar, useTableTools } from "@/components/erp/ui/DataTools";
 
@@ -45,6 +46,9 @@ export default function OvertimeRequests({ embedded = false, only = "" }) {
   }, [tab, month, t]);
   useEffect(() => {
     load();
+    // A request deleted by the CEO (DeleteOrderButton) leaves the list.
+    window.addEventListener(ORDERS_CHANGED, load);
+    return () => window.removeEventListener(ORDERS_CHANGED, load);
   }, [load]);
 
   const pick = (next) => {
@@ -170,8 +174,9 @@ function RequestRow({ r, showUser, children }) {
           <Timer size={14} /> {t("erp.overtime.asked", { h: r.hours })}
         </span>
         {r.status === "approved" && <span className="text-sm text-emerald-200">{t("erp.overtime.approvedHours", { h: r.approvedHours })}</span>}
-        <span className="ms-auto">
+        <span className="ms-auto flex items-center gap-1">
           <StatusChip status={r.status} />
+          <DeleteOrderButton kind="overtime" id={r.id} />
         </span>
       </div>
       {r.reason && <p className="whitespace-pre-wrap text-sm text-white/70">{r.reason}</p>}

@@ -249,7 +249,7 @@ export default function ProjectForm({ lookups, intake = null, mode = "accept", i
           value={form.templateId}
           onChange={pickTemplate}
           placeholder="—"
-          options={templates.map((x) => ({ value: x.id, label: x.name?.[lang] }))}
+          options={templates.map((x) => ({ value: x.id, label: x.rows ? `${x.name?.[lang]} (${t(`erp.rows.kinds.${x.rows}`)})` : x.name?.[lang] }))}
         />
         <Select
           label={t("erp.tasks.priorityLabel")}

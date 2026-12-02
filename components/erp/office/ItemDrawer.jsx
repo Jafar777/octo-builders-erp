@@ -12,6 +12,7 @@ import { useAsk } from "@/components/erp/ui/Feedback";
 import TaskForm from "@/components/erp/tasks/TaskForm";
 import { useTaskLookups } from "@/components/erp/tasks/useTaskLookups";
 import { canMove } from "@/lib/office";
+import { MediaList, MediaPicker } from "@/components/erp/office/OfficeMedia";
 import { DueChips, DueLabel, inputCls, KindPill, PickSelect, PriorityFlag, StatusPill, TargetLabel, TargetSelect, WaitingAge } from "@/components/erp/office/officeUi";
 
 // One office item: what it is, its thread, and what the viewer may do — the office
@@ -22,6 +23,7 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
   const [item, setItem] = useState(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
+  const [media, setMedia] = useState([]);
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
   const [tasking, setTasking] = useState(false);
@@ -44,9 +46,10 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
     setBusy(action + (extra.to || ""));
     setError("");
     try {
-      const d = await api(`/api/office/items/${item.id}`, { method: "PATCH", body: { action, text, ...extra } });
+      const d = await api(`/api/office/items/${item.id}`, { method: "PATCH", body: { action, text, attachments: media, ...extra } });
       setItem(d.item);
       setText("");
+      setMedia([]);
       onChanged?.(d.item);
       return d.item;
     } catch (err) {
@@ -79,6 +82,7 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
             {item.adminType && <span className="text-xs text-white/60">{t(`erp.office.adminType.${item.adminType}`)}</span>}
           </div>
           {item.details && <p className="whitespace-pre-wrap rounded-xl bg-white/[0.03] p-3 text-sm text-white/80">{item.details}</p>}
+          <MediaList items={item.attachments} />
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/50">
             {item.client && <span>{t("erp.office.clientLabel")}: <b className="text-white/80">{item.client.name}</b></span>}
             {item.project && <span>{t("erp.office.projectLabel")}: <b className="text-white/80">{item.project.code ? `${item.project.code} · ` : ""}{item.project.name}</b></span>}
@@ -105,6 +109,11 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
                     <span className="ms-auto">{formatDateTime(u.at, lang)}</span>
                   </div>
                   {u.text && <p className="mt-1 whitespace-pre-wrap text-sm text-white/85">{u.text}</p>}
+                  {u.attachments?.length > 0 && (
+                    <div className="mt-1.5">
+                      <MediaList items={u.attachments} />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -120,6 +129,7 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
               className={inputCls}
             />
           )}
+          {(open || office) && <MediaPicker value={media} onChange={setMedia} />}
 
           <div className="flex flex-wrap gap-2">
             {/* The answering side. */}
@@ -130,7 +140,7 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
                     <Check size={15} /> {t("erp.office.act.acknowledge")}
                   </Button>
                 )}
-                <Button variant="ghost" disabled={!text.trim()} loading={busy === "reply"} onClick={() => act("reply")}>
+                <Button variant="ghost" disabled={!text.trim() && !media.length} loading={busy === "reply"} onClick={() => act("reply")}>
                   <MessageSquare size={15} /> {t("erp.office.act.reply")}
                 </Button>
                 {canMove(item, "done", "receiver") && (
@@ -168,7 +178,7 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
                     <CheckCheck size={15} /> {t("erp.office.act.close")}
                   </Button>
                 )}
-                {text.trim() && (
+                {(text.trim() || media.length > 0) && (
                   <Button variant="ghost" loading={busy === "note"} onClick={() => act("note")}>
                     <MessageSquare size={15} /> {t("erp.office.act.note")}
                   </Button>
@@ -201,7 +211,7 @@ export default function ItemDrawer({ itemId, onClose, onChanged, lookup = null }
             {/* The employee who asked. */}
             {asker && open && (
               <>
-                {text.trim() && (
+                {(text.trim() || media.length > 0) && (
                   <Button variant="ghost" loading={busy === "note"} onClick={() => act("note")}>
                     <MessageSquare size={15} /> {t("erp.office.act.note")}
                   </Button>

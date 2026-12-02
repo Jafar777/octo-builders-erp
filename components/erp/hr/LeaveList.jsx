@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteOrderButton from "@/components/erp/orders/DeleteOrderButton";
 import { useState } from "react";
 import { Check, Clock, Minus, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -191,6 +192,7 @@ export default function LeaveList({ leaves, approver = false, onChanged, empty }
           {l.status === "pending" && !approver && (
             <Button variant="ghost" onClick={() => decide(l.id, "cancel")}>{t("common.cancel")}</Button>
           )}
+          <DeleteOrderButton kind="leave" id={l.id} onDeleted={onChanged} />
           {l.status !== "cancelled" && <LeaveSteps leave={l} />}
           {(l.manager?.note || l.decisionNote) && (
             <p className="basis-full text-xs text-white/60">{[l.manager?.note, l.decisionNote !== l.manager?.note ? l.decisionNote : ""].filter(Boolean).join(" · ")}</p>

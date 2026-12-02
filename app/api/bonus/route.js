@@ -33,9 +33,15 @@ export async function GET(request) {
         .sort((a, b) => a.kpi.rank - b.kpi.rank)
         .map((r) => ({ userId: r.staff.id, name: r.staff.name, avatarUrl: r.staff.avatarUrl, score: r.kpi.score, rank: r.kpi.rank, bonus: r.kpi.bonus }))
     : [];
-  if (canBoard) {
-    const names = Object.fromEntries(ranking.map((r) => [r.userId, r.name]));
-    for (const p of standing.places) p.holderName = names[p.holderId] || null;
+  // The names of the (up to 3) people holding the prize places are shown to everyone —
+  // the winner's name is the headline of each card (CEO change request #42). Only those
+  // names: the rest of the ranking stays with kpi.view.
+  {
+    const names = Object.fromEntries(data.rows.map((r) => [r.staff.id, { name: r.staff.name, avatarUrl: r.staff.avatarUrl }]));
+    for (const p of standing.places) {
+      p.holderName = names[p.holderId]?.name || null;
+      p.holderAvatar = names[p.holderId]?.avatarUrl || "";
+    }
   }
 
   return NextResponse.json({

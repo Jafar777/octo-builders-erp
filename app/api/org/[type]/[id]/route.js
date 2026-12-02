@@ -36,7 +36,8 @@ export async function DELETE(request, { params }) {
   if (!actor) return forbidden();
   const { type, id, item } = await load(params);
   if (!item) return notFound();
-  if (await orgItemInUse(type, id)) return fail("in_use", 409);
+  const used = await orgItemInUse(type, id);
+  if (used) return fail(used, 409);
 
   await item.deleteOne();
   await audit(actor, `${type}.deleted`, { entityType: type, entityId: id, summary: item.name?.en });

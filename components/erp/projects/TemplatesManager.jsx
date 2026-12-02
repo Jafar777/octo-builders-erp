@@ -147,8 +147,10 @@ export default function TemplatesManager() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold">{tpl.name?.[lang]}</p>
+                {/* What the work repeats over: spaces (interior design) or sheets (technical office). */}
+                {tpl.rows && <span className="mt-1 inline-block rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-200">{t(`erp.rows.kinds.${tpl.rows}`)}</span>}
                 <p className="text-xs text-white/60">
-                  {lookups.departmentName(tpl.department)} · {tpl.stages.length} {t("erp.projects.stagesCount")}
+                  {lookups.departmentName(tpl.department) || <span className="text-amber-300">{t("erp.projects.templateNoDepartment")}</span>} · {tpl.stages.length} {t("erp.projects.stagesCount")}
                   {!tpl.active && ` · ${t("erp.org.inactive")}`}
                 </p>
               </div>

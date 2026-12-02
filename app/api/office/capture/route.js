@@ -5,11 +5,13 @@ import { audit } from "@/lib/audit";
 import { notify, usersWithPermission } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { fromLocal, localParts } from "@/lib/attendance";
-import { CAPTURE_TYPES, CHANNELS, PRIORITIES } from "@/lib/office";
+import { CAPTURE_TYPES, CHANNELS, cleanAttachments, PRIORITIES } from "@/lib/office";
 import { canUseOffice, createCorrespondence, createItem, dueFor, OFFICE_LINK } from "@/lib/officeServer";
 import Interaction from "@/models/Interaction";
 import Lead, { LEAD_SOURCES } from "@/models/Lead";
 import Meeting from "@/models/Meeting";
+import User from "@/models/User";
+import { outsideRoleKeys } from "@/lib/scope";
 
 const clip = (v, n) => String(v || "").trim().slice(0, n);
 const ref = (v) => (isObjectId(v) ? v : null);
@@ -29,6 +31,8 @@ export async function POST(request) {
   const about = { client: ref(b.client), lead: ref(b.lead), project: ref(b.project) };
   const due = dueFor(b.due, tz);
   const priority = PRIORITIES.includes(b.priority) ? b.priority : "normal";
+  // Files, pictures, voice notes and links on any entry (CEO change request #13).
+  const attachments = cleanAttachments(b.attachments);
 
   // A call / message: logged, with a return call or a next step if asked.
   if (b.type === "call") {
@@ -42,12 +46,13 @@ export async function POST(request) {
       contactPhone: clip(b.contactPhone, 40),
       callback: Boolean(b.callback),
       by: user.id,
+      attachments,
     });
     // Someone got back to an inquiry: its first contact (the office's response time).
     if (about.lead) await Lead.updateOne({ _id: about.lead, firstContactAt: null }, { $set: { firstContactAt: new Date() } });
     let item = null;
     if (clip(b.nextStep, 300)) {
-      item = await createItem(user, { kind: "followup", title: clip(b.nextStep, 300), ...about, due: due || dueFor("tomorrow", tz), priority });
+      item = await createItem(user, { kind: "followup", title: clip(b.nextStep, 300), ...about, due: due || dueFor("tomorrow", tz), priority, attachments });
       x.item = item._id;
       await x.save();
     }
@@ -60,25 +65,32 @@ export async function POST(request) {
     const assignee = ref(b.person);
     const department = assignee ? null : ref(b.department);
     if (b.type === "request" && !assignee && !department) return fail("office_request_target");
-    const item = await createItem(user, { kind: b.type, title: text, details: clip(b.details, 4000), ...about, assignee, department, due, priority });
+    const item = await createItem(user, { kind: b.type, title: text, details: clip(b.details, 4000), ...about, assignee, department, due, priority, attachments });
     return NextResponse.json({ kind: "item", id: String(item._id) }, { status: 201 });
   }
 
-  // A meeting: on the given day (default today) at the given time, one hour.
+  // A meeting: on the given day (default today) at the given time, one hour. Several
+  // people, or the whole office with `everyone` (CEO change request #10); each is invited.
   if (b.type === "meeting") {
     const day = (due ? localParts(due, tz).date : null) || localParts(new Date(), tz).date;
-    const start = fromLocal(day, /^\d{1,2}:\d{2}$/.test(b.time || "") ? b.time : "10:00", tz);
+    const time = /^\d{1,2}:\d{2}$/.test(b.time || "") ? b.time : "10:00";
+    const start = fromLocal(day, time, tz);
+    const everyone = b.everyone ? (await User.find({ status: "active", role: { $nin: await outsideRoleKeys() } }, { _id: 1 }).lean()).map((u) => String(u._id)) : [];
+    const participants = [...new Set([...everyone, ...(Array.isArray(b.people) ? b.people : []), b.person].filter(isObjectId).map(String))].slice(0, 200);
     const meeting = await Meeting.create({
       kind: about.client ? "external" : "internal",
       title: text,
       start,
       end: new Date(start.getTime() + 3600000),
-      participants: [ref(b.person)].filter(Boolean),
+      participants,
       client: about.client,
       project: about.project,
       organizer: user.id,
+      attachments,
     });
     await audit(user, "office.meeting", { entityType: "meeting", entityId: meeting._id, summary: text });
+    const invited = participants.filter((id) => id !== user.id);
+    if (invited.length) await notify({ type: "office.meeting_invite", recipients: invited, actor: user, params: { title: text, date: day, time, place: "" }, link: OFFICE_LINK, entityType: "meeting", entityId: meeting._id });
     return NextResponse.json({ kind: "meeting", id: String(meeting._id) }, { status: 201 });
   }
 
@@ -91,7 +103,8 @@ export async function POST(request) {
       counterparty: clip(b.contactName, 200),
       channel: link ? "drive" : "email",
       date: localParts(new Date(), tz).date,
-      links: /^https?:\/\//.test(link) ? [link] : [],
+      links: [...(/^https?:\/\//.test(link) ? [link] : []), ...attachments.filter((x) => x.type === "link").map((x) => x.url)],
+      attachments: attachments.filter((x) => x.type !== "link").map((x) => ({ name: x.name, url: x.url, mime: x.type })),
       client: about.client,
       project: about.project,
     });

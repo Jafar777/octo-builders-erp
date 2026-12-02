@@ -193,6 +193,13 @@ function ProjectSettings({ project, lookups, onSaved, onEditRows }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
+  // The people a stage can go to: the GM / CEO anyone; a department manager their own
+  // departments' people (and those the CEO opened the stage's department to).
+  const myDeps = user?.departments?.length ? user.departments : [user?.department].filter(Boolean);
+  const stagePeople = (stage) => {
+    const dept = stage.department || project.department;
+    return lookups.people.filter((p) => canRoute || myDeps.includes(p.department) || p.department === dept || p.work === "all" || p.work?.includes?.(dept));
+  };
 
   async function save(extra = {}) {
     setError("");
@@ -311,6 +318,17 @@ function ProjectSettings({ project, lookups, onSaved, onEditRows }) {
                   </button>
                 </div>
                 {canRoute && <StageRouting stage={stage} departments={lookups.departments} onChange={patch} />}
+                {/* Who usually does this stage and its planned hours (CEO change request #25). */}
+                <div className="grid gap-2 sm:grid-cols-[1fr_140px]">
+                  <Select
+                    label={t("erp.projects.stageAssignee")}
+                    value={stage.assignee || ""}
+                    onChange={(assignee) => patch({ assignee: assignee || null })}
+                    placeholder={t("erp.projects.stageAssigneeNone")}
+                    options={stagePeople(stage).map((p) => ({ value: p.id, label: p.name }))}
+                  />
+                  <Input label={t("erp.projects.stageHours")} type="number" min="0" step="0.5" dir="ltr" value={stage.hours ? String(stage.hours) : ""} onChange={(v) => patch({ hours: Number(v) || 0 })} />
+                </div>
                 {project.rows && <Toggle checked={Boolean(stage.optional)} onChange={(optional) => patch({ optional })} label={t("erp.rows.optionalHint")} />}
               </div>
             );
@@ -341,7 +359,8 @@ function ProjectSettings({ project, lookups, onSaved, onEditRows }) {
           {t("erp.projects.saveAsTemplate")}
         </Button>
       </div>
-      <MilestonesCard projectId={project.id} />
+      {/* Payment stages are money: not for department managers (CEO change request #19). */}
+      {(canRoute || user?.permissions?.includes("finance.view")) && <MilestonesCard projectId={project.id} />}
       <DeleteProjectButton project={project} />
     </div>
   );
@@ -432,7 +451,9 @@ export default function ProjectBoard({ projectId }) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(x);
     }
-    return [...groups.entries()].map(([key, list]) => ({ key, list: list.sort((a, b) => (b.revision || 0) - (a.revision || 0) || b.number - a.number) }));
+    // Newest first (the latest live one on top: CEO change request #17).
+    const order = (a, b) => (a.status === "cancelled") - (b.status === "cancelled") || b.number - a.number;
+    return [...groups.entries()].map(([key, list]) => ({ key, list: list.sort(order) }));
   }, [tasks, sortedTasks]);
   const [openRevisions, setOpenRevisions] = useState(() => new Set());
   const toggleRevisions = (key) =>
@@ -616,7 +637,9 @@ export default function ProjectBoard({ projectId }) {
               setOpenTaskId(id);
             }}
             onNewTask={() => {
-              setNewTaskFor({ projectId, stage: cell.stage, ...(cell.item ? { itemId: cell.item } : {}) });
+              // The stage's usual employee and hours come pre-filled (CEO change request #25).
+              const st = project.stages.find((x) => x.key === cell.stage);
+              setNewTaskFor({ projectId, stage: cell.stage, ...(cell.item ? { itemId: cell.item } : {}), ...(st?.assignee ? { assigneeId: st.assignee } : {}), ...(st?.hours ? { hours: st.hours } : {}) });
               setCell(null);
             }}
           />

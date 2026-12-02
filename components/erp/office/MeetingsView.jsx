@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, MapPin, Plus, Users, XCircle } from "lucide-react";
+import Link from "next/link";
+import { Bell, CheckCircle2, ListTodo, MapPin, Plus, Printer, Users, XCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, errorText } from "@/lib/clientApi";
 import { formatClock, formatDate } from "@/lib/formatTime";
@@ -10,6 +11,7 @@ import { Button, ErrorText } from "@/components/erp/ui/fields";
 import { SkeletonList } from "@/components/erp/ui/Loading";
 import { EmptyState } from "@/components/erp/ui/DataTools";
 import { DueChips, inputCls, PickSelect } from "@/components/erp/office/officeUi";
+import { MediaList, MediaPicker } from "@/components/erp/office/OfficeMedia";
 
 const localDay = (d) => {
   const x = new Date(d);
@@ -229,7 +231,7 @@ function MeetingWindow({ meeting, lookup, onClose, onChanged, onOpenItem }) {
   const { t, lang } = useLanguage();
   const [m, setM] = useState(meeting);
   const [minutes, setMinutes] = useState(meeting.minutes);
-  const [decision, setDecision] = useState({ text: "", owner: "", due: "week" });
+  const [decision, setDecision] = useState({ text: "", owner: "", due: "week", as: "item" });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -289,6 +291,12 @@ function MeetingWindow({ meeting, lookup, onClose, onChanged, onOpenItem }) {
             </p>
           )}
           {(m.client || m.project) && <p className="text-xs text-white/55">{[m.client?.name, m.project && [m.project.code, m.project.name].filter(Boolean).join(" · ")].filter(Boolean).join(" — ")}</p>}
+          {/* Files, pictures, voice notes and links (CEO change request #13). */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-white/60">{t("erp.office.media.attachments")}</p>
+            <MediaList items={m.attachments} onRemove={(url) => patch({ action: "detach", url }, "detach")} />
+            <MediaPicker value={[]} onChange={(list) => list.length && patch({ action: "attach", attachments: list }, "attach")} />
+          </div>
           {m.agenda && (
             <div>
               <p className="mb-1 text-xs font-semibold text-white/60">{t("erp.office.meetings.agenda")}</p>
@@ -297,8 +305,16 @@ function MeetingWindow({ meeting, lookup, onClose, onChanged, onOpenItem }) {
           )}
 
           <div>
-            <p className="mb-1 text-xs font-semibold text-white/60">{t("erp.office.meetings.minutes")}</p>
-            <textarea value={minutes} onChange={(e) => setMinutes(e.target.value)} rows={6} placeholder={t("erp.office.meetings.minutesPh")} className={inputCls} />
+            <div className="mb-1 flex items-center gap-2">
+              <p className="text-xs font-semibold text-white/60">{t("erp.office.meetings.minutes")}</p>
+              {m.minutes && (
+                <button type="button" onClick={() => printMinutes(m, t, lang)} className="ms-auto flex items-center gap-1 text-xs text-white/60 hover:text-white">
+                  <Printer size={13} /> {t("erp.office.meetings.print")}
+                </button>
+              )}
+            </div>
+            <p className="mb-1 text-[11px] text-white/45">{t("erp.office.meetings.minutesHint")}</p>
+            <textarea value={minutes} onChange={(e) => setMinutes(e.target.value)} rows={8} placeholder={t("erp.office.meetings.minutesPh")} className={inputCls} />
             <div className="mt-2 flex flex-wrap gap-2">
               <Button variant="ghost" loading={busy === "save"} disabled={minutes === m.minutes} onClick={() => patch({ action: "minutes", text: minutes }, "save")}>
                 {t("erp.office.meetings.saveMinutes")}
@@ -312,16 +328,38 @@ function MeetingWindow({ meeting, lookup, onClose, onChanged, onOpenItem }) {
           <div>
             <p className="mb-2 text-xs font-semibold text-white/60">{t("erp.office.meetings.decisions")}</p>
             <div className="space-y-2">
-              {m.decisions.map((d) => (
+              {m.decisions.map((d) => {
+                const Icon = d.as === "task" ? ListTodo : d.as === "reminder" ? Bell : CheckCircle2;
+                const body = (
+                  <>
+                    <Icon size={14} className={`shrink-0 ${d.as === "task" ? "text-sky-300" : d.as === "reminder" ? "text-amber-300" : "text-emerald-300"}`} />
+                    <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">{t(`erp.office.meetings.as.${d.as || "item"}`)}</span>
+                    <span className="min-w-0 flex-1 truncate">{d.text}</span>
+                    <span className="text-[11px] text-white/50">{[d.owner?.name, d.due && formatDate(d.due, lang), d.as === "reminder" && d.reminded && t("erp.office.meetings.reminded")].filter(Boolean).join(" · ")}</span>
+                  </>
+                );
+                const cls = "flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-start text-sm text-white hover:border-white/20";
+                return d.task ? (
+                  <Link key={d.id} href={`/dashboard/tasks?task=${d.task}`} className={cls} title={t("erp.office.meetings.openTask")}>
+                    {body}
+                  </Link>
+                ) : (
+                  <button key={d.id} type="button" onClick={() => d.item && onOpenItem?.({ id: d.item })} className={cls}>
+                    {body}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1">
+              <span className="text-xs text-white/50">{t("erp.office.meetings.asLabel")}</span>
+              {["item", "task", "reminder"].map((k) => (
                 <button
-                  key={d.id}
+                  key={k}
                   type="button"
-                  onClick={() => d.item && onOpenItem?.({ id: d.item })}
-                  className="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-start text-sm text-white hover:border-white/20"
+                  onClick={() => setDecision((x) => ({ ...x, as: k }))}
+                  className={`rounded-lg px-2.5 py-1 text-xs ${decision.as === k ? "bg-brand-orange text-white" : "bg-white/5 text-white/65 hover:bg-white/10"}`}
                 >
-                  <CheckCircle2 size={14} className="shrink-0 text-emerald-300" />
-                  <span className="min-w-0 flex-1 truncate">{d.text}</span>
-                  <span className="text-[11px] text-white/50">{[d.owner?.name, d.due && formatDate(d.due, lang)].filter(Boolean).join(" · ")}</span>
+                  {t(`erp.office.meetings.as.${k}`)}
                 </button>
               ))}
             </div>
@@ -329,10 +367,10 @@ function MeetingWindow({ meeting, lookup, onClose, onChanged, onOpenItem }) {
               <input value={decision.text} onChange={(e) => setDecision((x) => ({ ...x, text: e.target.value }))} placeholder={t("erp.office.meetings.decisionPh")} className={`${inputCls} flex-1`} />
               <PickSelect value={decision.owner} onChange={(v) => setDecision((x) => ({ ...x, owner: v }))} list={lookup.people} placeholder={t("erp.office.meetings.owner")} className="sm:w-44" />
               <Button
-                disabled={!decision.text.trim()}
+                disabled={!decision.text.trim() || (decision.as === "task" && !decision.owner)}
                 loading={busy === "decision"}
                 onClick={async () => {
-                  if (await patch({ action: "decision", ...decision }, "decision")) setDecision({ text: "", owner: "", due: "week" });
+                  if (await patch({ action: "decision", ...decision }, "decision")) setDecision((x) => ({ text: "", owner: "", due: "week", as: x.as }));
                 }}
               >
                 {t("erp.office.meetings.addDecision")}
@@ -365,4 +403,26 @@ function MeetingWindow({ meeting, lookup, onClose, onChanged, onOpenItem }) {
       )}
     </Modal>
   );
+}
+
+// The minutes on paper: title, when, who, the text and the action points.
+function printMinutes(m, t, lang) {
+  const esc = (v) => String(v || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const rows = m.decisions
+    .map((d) => `<tr><td>${esc(t(`erp.office.meetings.as.${d.as || "item"}`))}</td><td>${esc(d.text)}</td><td>${esc(d.owner?.name || "")}</td><td>${d.due ? esc(formatDate(d.due, lang)) : ""}</td></tr>`)
+    .join("");
+  const w = window.open("", "_blank");
+  if (!w) return;
+  w.document.write(`<!doctype html><html dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(m.title)}</title>
+<style>body{font-family:system-ui,sans-serif;margin:32px;color:#111}h1{font-size:20px;margin:0 0 4px}p.meta{color:#555;font-size:13px;margin:0 0 16px}
+pre{white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.6;border:1px solid #ddd;border-radius:8px;padding:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}td,th{border:1px solid #ddd;padding:6px 8px;text-align:start}</style></head><body>
+<h1>${esc(t("erp.office.meetings.minutes"))} — ${esc(m.title)}</h1>
+<p class="meta">${esc(formatDate(m.start, lang))} · ${esc(formatClock(m.start, lang))}${m.place ? ` · ${esc(m.place)}` : ""}<br>${esc(m.participants.map((p) => p.name).join("، "))}${m.guests ? ` + ${esc(m.guests)}` : ""}</p>
+<pre>${esc(m.minutes)}</pre>
+${rows ? `<h2 style="font-size:15px;margin-top:20px">${esc(t("erp.office.meetings.decisions"))}</h2><table>${rows}</table>` : ""}
+</body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
 }

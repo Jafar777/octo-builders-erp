@@ -10,7 +10,7 @@ import { trackDelays } from "@/lib/projectDelay";
 import { syncStageDependencies } from "@/lib/taskSchedule";
 import { rowLabel } from "@/lib/projectRows";
 import { withWorkDepartments } from "@/lib/roles";
-import { canRouteStages, isStageLocked, projectAccess, stageDepartment } from "@/lib/projects";
+import { canManageStage, canRouteStages, isStageLocked, projectAccess, stageDepartment } from "@/lib/projects";
 import { getTaskSettings } from "@/lib/settings";
 import { inScope, userDepartments } from "@/lib/scope";
 import {
@@ -170,7 +170,9 @@ export async function POST(request) {
   // Project work and its hours are set by the GM / CEO. Anyone else can break a task
   // they work on into sub-tasks: steps inside its time, with no hours of their own.
   const step = Boolean(parent) && !isScheduler;
-  if (kind === "task" && project && !isScheduler && !parent) return fail("hours_by_ceo", 403);
+  // Project work with its hours: the GM / CEO, and department managers in their
+  // departments' stages (CEO change request #19).
+  if (kind === "task" && project && !isScheduler && !parent && !canManageStage(user, project, stage)) return fail("hours_by_ceo", 403);
   if (kind === "task" && project && !step) {
     const hours = Number(body.hours);
     if (Number.isFinite(hours) && hours >= 0.5 && hours <= 200) maxHours = Math.round(hours * 2) / 2;

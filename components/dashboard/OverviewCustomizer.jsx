@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Eye, EyeOff } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, errorText } from "@/lib/clientApi";
 import Modal from "@/components/erp/ui/Modal";
 import { Button, ErrorText } from "@/components/erp/ui/fields";
 
-const MAX_TILES = 8;
+// Up to 16 headline numbers (CEO change request #29).
+const MAX_TILES = 16;
 
 // The parts in this person's order: their saved order first (parts they can't see any
 // more drop out), then any part that's new to them in its default place; hidden ones out.
@@ -38,6 +39,27 @@ export default function OverviewCustomizer({ blocks, defaultOrder, tiles, layout
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const others = Object.keys(tiles.all).filter((k) => !chosen.includes(k));
+  // Drag a row to its place (or use the arrows).
+  const [dragging, setDragging] = useState(null); // { list: "parts" | "tiles", from }
+  const dragRow = (name, list, set, i) => ({
+    draggable: true,
+    onDragStart: (e) => {
+      e.dataTransfer.effectAllowed = "move";
+      setDragging({ name, from: i });
+    },
+    onDragOver: (e) => dragging?.name === name && e.preventDefault(),
+    onDrop: (e) => {
+      e.preventDefault();
+      if (dragging?.name !== name || dragging.from === i) return;
+      const next = [...list];
+      const [item] = next.splice(dragging.from, 1);
+      next.splice(i, 0, item);
+      set(next);
+      setDragging(null);
+    },
+    onDragEnd: () => setDragging(null),
+    className: `cursor-grab ${dragging?.name === name && dragging.from === i ? "opacity-40" : ""}`,
+  });
 
   async function save(reset = false) {
     setBusy(true);
@@ -75,7 +97,8 @@ export default function OverviewCustomizer({ blocks, defaultOrder, tiles, layout
             {order.map((k, i) => {
               const off = hidden.has(k);
               return (
-                <li key={k} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <li key={k} {...dragRow("parts", order, setOrder, i)} className={`flex items-center gap-3 px-3 py-2 text-sm ${dragRow("parts", order, setOrder, i).className}`}>
+                  <GripVertical size={14} className="shrink-0 text-white/30" />
                   <button
                     type="button"
                     aria-label={t(off ? "erp.home.customize.show" : "erp.home.customize.hide")}
@@ -103,7 +126,8 @@ export default function OverviewCustomizer({ blocks, defaultOrder, tiles, layout
             <p className="text-xs text-white/55">{t("erp.home.customize.numbersHint", { n: MAX_TILES })}</p>
             <ul className="divide-y divide-white/5 rounded-xl border border-white/10">
               {chosen.map((k, i) => (
-                <li key={k} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <li key={k} {...dragRow("tiles", chosen, setChosen, i)} className={`flex items-center gap-3 px-3 py-2 text-sm ${dragRow("tiles", chosen, setChosen, i).className}`}>
+                  <GripVertical size={14} className="shrink-0 text-white/30" />
                   <input type="checkbox" checked onChange={() => setChosen((c) => c.filter((x) => x !== k))} aria-label={t("erp.home.customize.hide")} />
                   <span className="flex-1">{tiles.all[k]?.props?.label}</span>
                   {arrows(i, chosen, setChosen)}

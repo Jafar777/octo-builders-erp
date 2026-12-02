@@ -272,6 +272,29 @@ function tileSet(d, m, t) {
     officeWaiting: d.officeDay && <StatTile key="officeWaiting" label={t("erp.office.board.waiting")} value={d.officeDay.waiting} hint={d.officeDay.meetingsToday ? t("erp.home.officeMeetings", { n: d.officeDay.meetingsToday }) : ""} />,
     officeCallbacks: d.officeDay && <StatTile key="officeCallbacks" label={t("erp.office.board.callbacks")} value={d.officeDay.callbacks} tone={d.officeDay.callbacks ? "text-amber-300" : ""} />,
     leads: d.office && d.office.leadsOpen !== null && <StatTile key="leads" label={t("erp.home.openLeads")} value={d.office.leadsOpen} hint={d.office.quotesSent ? t("erp.home.quotesSent", { n: d.office.quotesSent }) : ""} />,
+    // More cards to choose from (CEO change request #29).
+    workingNow: d.team && <StatTile key="workingNow" label={t("erp.home.workingNow")} value={d.team.working} />,
+    onLeave: d.team && <StatTile key="onLeave" label={t("erp.home.onLeave")} value={d.team.onLeave} />,
+    notIn: d.team && <StatTile key="notIn" label={t("erp.home.notIn")} value={Math.max(0, d.team.total - d.team.present - d.team.onLeave)} tone={d.team.total - d.team.present - d.team.onLeave > 0 ? "text-amber-300" : ""} />,
+    running: d.work && <StatTile key="running" label={t("erp.home.cards.running")} value={d.work.running} tone="text-sky-300" />,
+    waitingReview: d.work && <StatTile key="waitingReview" label={t("erp.home.cards.waitingReview")} value={d.work.waitingReview} tone={d.work.waitingReview ? "text-brand-orange" : ""} />,
+    doneMonth: d.work && <StatTile key="doneMonth" label={t("erp.home.cards.doneMonth")} value={d.work.doneMonth} tone="text-emerald-300" />,
+    rejectedMonth: d.work && <StatTile key="rejectedMonth" label={t("erp.home.cards.rejectedMonth")} value={d.work.rejectedMonth} tone={d.work.rejectedMonth ? "text-red-300" : ""} />,
+    onHold: d.work && <StatTile key="onHold" label={t("erp.home.cards.onHold")} value={d.work.onHold} />,
+    finishedMonth: d.work && <StatTile key="finishedMonth" label={t("erp.home.cards.finishedMonth")} value={d.work.finishedMonth} tone="text-emerald-300" />,
+    newProjects: d.work && <StatTile key="newProjects" label={t("erp.home.cards.newProjects")} value={d.work.newProjectsMonth} />,
+    income: d.finance && <StatTile key="income" label={t("erp.home.cards.income")} value={m(d.finance.monthIncome)} tone="text-emerald-300" />,
+    costs: d.finance && <StatTile key="costs" label={t("erp.home.cards.costs")} value={m(d.finance.monthCosts)} tone="text-red-300" />,
+    cash: d.finance && <StatTile key="cash" label={t("erp.home.cards.cash")} value={m(d.finance.cash)} tone={d.finance.cash < 0 ? "text-red-300" : ""} />,
+    netYear: d.finance && <StatTile key="netYear" label={t("erp.finance.netProfit")} value={m(d.finance.netYear)} tone={d.finance.netYear < 0 ? "text-red-300" : "text-emerald-300"} />,
+    overBudget: d.finance && <StatTile key="overBudget" label={t("erp.home.cards.overBudget")} value={d.finance.overBudget} tone={d.finance.overBudget ? "text-red-300" : ""} />,
+    purchases: need("purchases") > 0 && <StatTile key="purchases" label={t("erp.home.needs.purchases")} value={need("purchases")} tone="text-brand-orange" />,
+    overtimeReq: need("overtime") > 0 && <StatTile key="overtimeReq" label={t("erp.home.needs.overtime")} value={need("overtime")} tone="text-brand-orange" />,
+    officeInbox: <StatTile key="officeInbox" label={t("erp.home.cards.officeInbox")} value={need("officeInbox")} tone={need("officeInbox") ? "text-sky-300" : ""} />,
+    meetingsToday: d.officeDay && <StatTile key="meetingsToday" label={t("erp.office.board.meetingsToday")} value={d.officeDay.meetingsToday || 0} />,
+    myWaiting: <StatTile key="myWaiting" label={t("erp.home.cards.myWaiting")} value={d.myTasks?.submitted ?? 0} />,
+    myLate: d.myMonth && !d.myMonth.exempt && <StatTile key="myLate" label={t("erp.home.cards.myLate")} value={d.myMonth.late ?? 0} tone={d.myMonth.late ? "text-amber-300" : ""} />,
+    myOvertime: d.myMonth && !d.myMonth.exempt && <StatTile key="myOvertime" label={t("erp.checkin.overtime")} value={hm(d.myMonth.overtime || 0)} />,
   };
   const pick = {
     executive: ["net", "receivables", "projects", "present"],
@@ -281,9 +304,11 @@ function tileSet(d, m, t) {
     hr: ["present", "leave", "reviews"],
   }[d.persona];
   const all = { ...Object.fromEntries(Object.entries(tile).filter(([, v]) => v)), ...Object.fromEntries(personal.map((x) => [x.key, x])) };
-  // Fill up to 4 with the person's own numbers.
+  // Fill up to 4 with the person's own numbers. Hours and warnings are in the strip next
+  // to the check-in (CheckInCard, CEO change request #43), so they aren't repeated here.
   const chosen = (pick || []).filter((k) => tile[k]);
-  const defaults = [...chosen, ...personal.map((x) => x.key)].slice(0, 4);
+  const strip = d.myMonth && !d.myMonth.exempt ? ["worked", "warn"] : [];
+  const defaults = [...chosen, ...personal.map((x) => x.key).filter((k) => !strip.includes(k))].slice(0, 4);
   return { all, defaults };
 }
 
@@ -611,7 +636,7 @@ export default function DashboardOverview({ user }) {
         </div>
       )}
 
-      {user?.isStaff && <CheckInCard />}
+      {user?.isStaff && <CheckInCard month={d.myMonth} />}
 
       {user?.isStaff && !data && <HomeSkeleton />}
 

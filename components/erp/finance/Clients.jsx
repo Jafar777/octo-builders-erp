@@ -28,10 +28,22 @@ export default function Clients({ lookups, canManage }) {
   }
   async function remove(c) {
     if (!(await confirm({ text: t("common.confirmDelete"), kind: "delete" }))) return;
+    setError("");
     try {
       await api(`/api/finance/clients/${c.id}`, { method: "DELETE" });
       lookups.reloadClients();
     } catch (err) {
+      // Used in finance records: the CEO may still delete it; the records stay, without it.
+      if (err?.message === "client_in_use" && err.data?.canForce) {
+        if (!(await confirm({ text: t("erp.finance.clientForceDelete", { n: err.data.count }), kind: "delete" }))) return;
+        try {
+          await api(`/api/finance/clients/${c.id}?force=1`, { method: "DELETE" });
+          lookups.reloadClients();
+        } catch (err2) {
+          setError(errorText(t, err2));
+        }
+        return;
+      }
       setError(errorText(t, err));
     }
   }

@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { ADMIN_REQUEST_TYPES, ITEM_KINDS, ITEM_STATUSES, PRIORITIES } from "@/lib/office";
+import { ADMIN_REQUEST_TYPES, ATTACHMENT_SCHEMA, ITEM_KINDS, ITEM_STATUSES, PRIORITIES } from "@/lib/office";
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -13,6 +13,7 @@ const UpdateSchema = new mongoose.Schema(
     status: { type: String, default: "" }, // the status it moved to (kind "status")
     by: { type: ObjectId, ref: "User" },
     at: { type: Date, default: Date.now },
+    attachments: ATTACHMENT_SCHEMA,
   },
   { _id: true }
 );
@@ -40,6 +41,8 @@ const OfficeItemSchema = new mongoose.Schema(
     adminType: { type: String, enum: ["", ...ADMIN_REQUEST_TYPES], default: "" },
     // The real task a department manager made from it (it closes when the task is done).
     task: { type: ObjectId, ref: "Task", default: null },
+    // Files, pictures, voice notes and links (lib/office.js cleanAttachments).
+    attachments: ATTACHMENT_SCHEMA,
     updates: [UpdateSchema],
     sentAt: { type: Date, default: null },
     firstResponseAt: { type: Date, default: null },

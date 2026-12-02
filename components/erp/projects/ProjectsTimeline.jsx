@@ -355,10 +355,13 @@ export default function ProjectsTimeline({ projects, status, leading = null }) {
       // The client's due date marker.
       if (g.kind === "project" && g.project.dueDate) max = Math.max(max, new Date(g.project.dueDate).getTime());
       if (!collapsed[g.id]) {
-        for (const task of g.tasks) {
+        // A project's work A→Z by name (CEO change request #15), each drawing's earlier
+        // revisions right under its latest one when unfolded (#16). By person: by time.
+        const ordered = g.kind === "project" ? byNameWithRevisions(g.tasks, revInfo, lang) : g.tasks;
+        for (const task of ordered) {
           const rev = revInfo.get(task.id);
           if (rev && !rev.latest && !openRevs.has(rev.key)) continue;
-          rows.push({ kind: "task", task, group: g, y, h: TASK_H, rev });
+          rows.push({ kind: "task", task, group: g, y, h: TASK_H, rev, unfolded: Boolean(rev && openRevs.has(rev.key)) });
           y += TASK_H;
         }
       }
@@ -367,7 +370,7 @@ export default function ProjectsTimeline({ projects, status, leading = null }) {
     const from = startOfDay(min - 3 * DAY);
     const to = Math.min(startOfDay(max + 15 * DAY), from + 3 * 365 * DAY);
     return { rows, height: y, from, to, extent };
-  }, [groups, collapsed, now, baselinesOf, revInfo, openRevs]);
+  }, [groups, collapsed, now, baselinesOf, revInfo, openRevs, lang]);
 
   const { rows, height, from, to, extent } = layout;
   // Time ↔ pixels. Hours view: working windows side by side, nights and days off removed.
@@ -897,7 +900,7 @@ export default function ProjectsTimeline({ projects, status, leading = null }) {
                     key={row.task.id}
                     data-entity={`task:${row.task.id}`}
                     dir="rtl"
-                    className="flex items-center gap-2 border-b border-white/5 pe-3 ps-8 text-xs"
+                    className={`flex items-center gap-2 border-b border-white/5 pe-3 text-xs ${row.unfolded ? `border-s-2 border-s-sky-400 bg-sky-500/10 ${row.rev.latest ? "ps-8" : "ps-12"}` : "ps-8"}`}
                     style={{ height: TASK_H }}
                     title={taskHeading(row.task, lang)}
                   >
@@ -905,12 +908,12 @@ export default function ProjectsTimeline({ projects, status, leading = null }) {
                       #{row.task.number}
                     </span>
                     <span className={`min-w-0 flex-1 truncate ${row.rev && !row.rev.latest ? "text-white/45" : "text-white/80"}`}>{barTitle(row.task, lang)}</span>
-                    {row.rev?.latest && row.rev.count > 1 && (
+                    {row.rev && row.rev.count > 1 && (row.rev.latest || row.unfolded) && (
                       <button
                         type="button"
                         onClick={() => toggleRevs(row.rev.key)}
                         title={openRevs.has(row.rev.key) ? t("erp.gantt.hideRevisions") : t("erp.gantt.olderRevisions", { n: row.rev.count - 1 })}
-                        className="flex shrink-0 items-center gap-0.5 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70 hover:bg-white/20"
+                        className={`flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] ${row.unfolded ? "bg-sky-500/30 text-sky-100 hover:bg-sky-500/40" : "bg-white/10 text-white/70 hover:bg-white/20"}`}
                       >
                         +{row.rev.count - 1}
                         <ChevronDown size={11} className={`transition-transform ${openRevs.has(row.rev.key) ? "rotate-180" : ""}`} />
@@ -954,7 +957,7 @@ export default function ProjectsTimeline({ projects, status, leading = null }) {
               {rows.map((row) => (
                 <div
                   key={`r${row.kind === "task" ? row.task.id : row.group.id}`}
-                  className={`absolute inset-x-0 border-b ${row.kind === "task" ? "border-white/5" : "border-white/10 bg-white/[0.03]"}`}
+                  className={`absolute inset-x-0 border-b ${row.kind === "task" ? (row.unfolded ? "border-white/5 bg-sky-500/[0.07]" : "border-white/5") : "border-white/10 bg-white/[0.03]"}`}
                   style={{ top: row.y, height: row.h }}
                 />
               ))}
@@ -1268,10 +1271,33 @@ function revisionChains(tasks) {
   const out = new Map();
   for (const [key, list] of chains) {
     if (list.length < 2) continue;
-    const latest = list.reduce((a, b) => ((b.revision || 0) - (a.revision || 0) || b.number - a.number) > 0 ? b : a);
+    // The latest = the newest live one (CEO change request #17: a new task with the same
+    // name as an older imported revision was hidden under it). Cancelled ones only when
+    // nothing else is left.
+    const live = list.filter((x) => x.status !== "cancelled");
+    const latest = (live.length ? live : list).reduce((a, b) => (b.number > a.number ? b : a));
     for (const x of list) out.set(x.id, { key, latest: x === latest, count: list.length });
   }
   return out;
+}
+
+// A project's tasks A→Z by name ("BF-02" before "BF-10"), each revision chain kept
+// together: its latest first, then its earlier revisions, newest first.
+const collator = new Intl.Collator(["ar", "en"], { numeric: true, sensitivity: "base" });
+function byNameWithRevisions(tasks, revInfo, lang) {
+  const chains = new Map();
+  for (const x of tasks) {
+    const key = revInfo.get(x.id)?.key || x.id;
+    if (!chains.has(key)) chains.set(key, []);
+    chains.get(key).push(x);
+  }
+  const lists = [...chains.values()].map((list) => {
+    const latest = list.find((x) => revInfo.get(x.id)?.latest) || list[0];
+    const rest = list.filter((x) => x !== latest).sort((a, b) => b.number - a.number);
+    return { name: taskHeading(latest, lang), start: latest.span?.start || 0, list: [latest, ...rest] };
+  });
+  lists.sort((a, b) => collator.compare(a.name, b.name) || a.start - b.start);
+  return lists.flatMap((c) => c.list);
 }
 
 function barTitle(task, lang) {

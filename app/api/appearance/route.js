@@ -4,6 +4,7 @@ import { fail, forbidden, readJson } from "@/lib/apiUtils";
 import { audit } from "@/lib/audit";
 import { cleanAppearance } from "@/lib/appearance";
 import { isTopRole } from "@/lib/permissions";
+import { pageAllowed } from "@/lib/pageAccess";
 import Setting from "@/models/Setting";
 import User from "@/models/User";
 
@@ -29,6 +30,8 @@ export async function PUT(request) {
   if (scope === "me") {
     // Viewing as someone never changes their screens.
     if (user.actingAs) return NextResponse.json({ ok: true, appearance: value });
+    // Appearance turned off for them on the Roles page (CEO change request #33).
+    if (!pageAllowed(user, "appearance")) return forbidden();
     await User.updateOne({ _id: user.id }, { $set: { "ui.appearance": value, ...(value ? { "ui.theme": value.mode } : {}) } });
     return NextResponse.json({ ok: true, appearance: value });
   }

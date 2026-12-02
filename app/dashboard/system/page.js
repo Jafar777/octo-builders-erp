@@ -15,6 +15,8 @@ export default async function SystemPage() {
   const managesRoles = hasPermission(user, "roles.manage");
   const tabs = [
     hasPermission(user, "system.health") && "health",
+    // Storage: sizes, files, downloads and clean-up (CEO change request #31).
+    hasPermission(user, "system.health") && "storage",
     managesRoles && "roles",
     hasPermission(user, "audit.view") && "audit",
     canSeeChangeLog(user) && "changes",

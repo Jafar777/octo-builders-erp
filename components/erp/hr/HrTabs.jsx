@@ -16,6 +16,8 @@ export default function HrTabs({ current, onPick }) {
   const { user } = useAuth();
   if (!user) return null;
   const pages = HR_PAGES.filter((p) => navItemVisible(p, user));
+  // My attendance belongs to My profile's tab.
+  const active = current === "attendance" && !onPick ? "profile" : current;
   const tabs = pages.flatMap((p) =>
     p.key === "hr"
       ? hrTabsOf(user).map((k) => ({ key: k, label: t(`erp.hr.tab.${k}`), href: `/dashboard/hr?tab=${k}`, own: true }))
@@ -28,14 +30,14 @@ export default function HrTabs({ current, onPick }) {
     <div className="relative mb-6 flex flex-wrap gap-1 border-b border-white/10">
       {tabs.map((x) =>
         x.own && onPick ? (
-          <button key={x.key} type="button" onClick={() => onPick(x.key)} className={cls} data-active={x.key === current}>
+          <button key={x.key} type="button" onClick={() => onPick(x.key)} className={cls} data-active={x.key === active}>
             {x.label}
-            {x.key === current && line}
+            {x.key === active && line}
           </button>
         ) : (
-          <Link key={x.key} href={x.href} className={cls} data-active={x.key === current}>
+          <Link key={x.key} href={x.href} className={cls} data-active={x.key === active}>
             {x.label}
-            {x.key === current && line}
+            {x.key === active && line}
           </Link>
         )
       )}

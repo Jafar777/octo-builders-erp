@@ -37,7 +37,8 @@ export default function TaskForm({ lookups, preset = {}, onCreated, onCancel }) 
     title: preset.title || "",
     // Chosen in the list (a preset employee from the Gantt's free time, else nobody yet).
     assigneeId: preset.assigneeId || "",
-    hours: "",
+    // A stage's planned employee and hours (project settings, CEO change request #25).
+    hours: preset.hours ? String(preset.hours) : "",
     priority: "normal",
     description: preset.description || "",
     review: { manager: true, gm: false, customer: false }, // who reviews project work (GM / CEO choose)
@@ -51,7 +52,12 @@ export default function TaskForm({ lookups, preset = {}, onCreated, onCancel }) 
   const stage = project?.stages.find((s) => s.key === form.stage);
   const fixedCell = Boolean(preset.stage);
   const row = project?.rows ? (project.items || []).find((i) => i.id === form.itemId) || null : null;
-  const kind = parent || (isScheduler && project) ? "task" : "personal";
+  // Department managers give project work in their departments' stages too, with its
+  // hours (CEO change request #19); the GM / CEO in any project.
+  const myDeps = user?.departments?.length ? user.departments : [user?.department].filter(Boolean);
+  const stageDept = stage?.department || project?.department || null;
+  const managesWork = isScheduler || Boolean(user?.permissions?.includes("projects.manage") && stageDept && myDeps.includes(stageDept));
+  const kind = parent || (managesWork && project) ? "task" : "personal";
   // Project tasks need their working hours (the GM / CEO may give a due date instead).
   // An employee's sub-task is a step inside its task's time: no hours of its own.
   const needsHours = kind === "task" && Boolean(project || parent?.project) && (isScheduler || !parent);

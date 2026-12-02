@@ -9,6 +9,7 @@ import { parseRows, rowGroup, rowLabel } from "@/lib/projectRows";
 import { Button, ErrorText, Label, Select } from "@/components/erp/ui/fields";
 import { revisionLabel, STATUS_STYLE } from "@/components/erp/tasks/taskUi";
 
+const ABC = new Intl.Collator(["ar", "en"], { numeric: true, sensitivity: "base" });
 const small = "w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white outline-none placeholder:text-white/40 focus:border-white/30";
 
 // The board of a project whose work repeats over rows (lib/projectRows.js):
@@ -21,6 +22,8 @@ const small = "w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 t
 export default function RowsBoard({ project, lookups, canEdit, onCell, onEditRows }) {
   const { t, lang } = useLanguage();
   const [q, setQ] = useState("");
+  // A→Z by number / name (CEO change request #15), or the list's own order.
+  const [abc, setAbc] = useState(true);
   const kind = project.rows;
   const sheets = kind === "sheets";
   const items = useMemo(() => (project.items || []).filter((i) => !i.archived), [project.items]);
@@ -28,13 +31,23 @@ export default function RowsBoard({ project, lookups, canEdit, onCell, onEditRow
   const shown = needle ? items.filter((i) => rowLabel(i).toLowerCase().includes(needle)) : items;
   const groups = useMemo(() => {
     const out = [];
+    if (abc) {
+      const byKey = new Map();
+      for (const item of shown) {
+        const g = rowGroup(item, kind);
+        if (!byKey.has(g)) byKey.set(g, []);
+        byKey.get(g).push(item);
+      }
+      for (const [key, list] of [...byKey.entries()].sort((a, b) => ABC.compare(a[0], b[0]))) out.push({ key, list: list.sort((a, b) => ABC.compare(rowLabel(a), rowLabel(b))) });
+      return out;
+    }
     for (const item of shown) {
       const g = rowGroup(item, kind);
       if (!out.length || out[out.length - 1].key !== g) out.push({ key: g, list: [] });
       out[out.length - 1].list.push(item);
     }
     return out;
-  }, [shown, kind]);
+  }, [shown, kind, abc]);
   const whole = project.grid?.[""] || {};
   const hasWhole = project.stages.some((s) => whole[s.key]?.needed);
   const spaces = new Map((project.linkedSpaces || []).map((s) => [s.id, s]));
@@ -96,6 +109,9 @@ export default function RowsBoard({ project, lookups, canEdit, onCell, onEditRow
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(`erp.rows.${kind}.search`)} aria-label={t(`erp.rows.${kind}.search`)} className={`${small} h-10 ps-9`} />
         </div>
         <span className="text-xs text-white/55">{t(`erp.rows.${kind}.count`, { n: items.length })}</span>
+        <button type="button" onClick={() => setAbc((v) => !v)} className={`rounded-lg px-2.5 py-1.5 text-xs ${abc ? "bg-brand-orange/20 text-orange-100" : "bg-white/5 text-white/60 hover:text-white"}`} title={t("erp.rows.sortHint")}>
+          {abc ? t("erp.rows.sortAbc") : t("erp.rows.sortManual")}
+        </button>
         {sheets && project.linkedName && (
           <Link href={`/dashboard/projects/${project.linkedProject}`} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/70 hover:text-white">
             {t("erp.rows.linkedTo")} {project.linkedName?.[lang]}

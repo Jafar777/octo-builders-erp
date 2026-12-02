@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, Pencil, Search } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -21,6 +22,41 @@ const FILTERS = ["all", "pending", "active", "inactive"];
 
 // `canFile` (HR and the general manager): each row opens the employee's full HR file
 // and shows their KPI ring for the current month.
+// What anyone who can see a person on this page may read about them (CEO change request
+// #38): job, department, branch, contacts, since when. HR's full file is EmployeeFile.
+function PersonDetails({ person: p, org, roleName, isMe, online }) {
+  const { t, lang } = useLanguage();
+  const nameOf = (list, id) => list.find((i) => i.id === id)?.name?.[lang] || "—";
+  const rows = [
+    [t("erp.staff.details.jobTitle"), nameOf(org.jobTitles || [], p.jobTitle)],
+    [t("erp.staff.role"), roleName(p.role)],
+    [t("erp.org.department"), nameOf(org.departments, p.department)],
+    [t("erp.org.branch"), nameOf(org.branches, p.branch)],
+    [t("erp.staff.details.email"), p.email ? <a href={`mailto:${p.email}`} dir="ltr" className="text-sky-200 hover:underline">{p.email}</a> : "—"],
+    [t("erp.staff.details.phone"), p.phone ? <a href={`tel:${p.phone}`} dir="ltr" className="text-sky-200 hover:underline">{p.phone}</a> : "—"],
+    [t("erp.staff.joined"), formatDate(p.createdAt, lang)],
+    [t("erp.staff.details.status"), online ? t("erp.staff.details.online") : p.lastLoginAt ? `${t("erp.staff.details.lastSeen")} ${formatDate(p.lastLoginAt, lang)}` : "—"],
+  ];
+  return (
+    <div className="flex flex-wrap items-start gap-5">
+      <Avatar name={p.name || p.email} src={p.avatarUrl} size={64} />
+      <dl className="grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        {rows.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-xs text-white/50">{k}</dt>
+            <dd className="mt-0.5 truncate text-white/85">{v || "—"}</dd>
+          </div>
+        ))}
+      </dl>
+      {isMe && (
+        <Link href="/dashboard/profile" className="text-xs text-brand-orange hover:underline">
+          {t("erp.staff.details.myProfile")}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export default function StaffManager({ initialStaff, roles, org, canManage, canFile, meId, month, currencies, canApproveSkills }) {
   const { t, lang } = useLanguage();
   const searchParams = useSearchParams();
@@ -30,7 +66,7 @@ export default function StaffManager({ initialStaff, roles, org, canManage, canF
   const [filter, setFilter] = useState(FILTERS.includes(searchParams.get("filter")) ? searchParams.get("filter") : "all");
   const [editing, setEditing] = useState(null);
   // ?person=<id> opens that employee's file (links from notifications and the home page).
-  const [open, setOpen] = useState(() => new Set(canFile && searchParams.get("person") ? [searchParams.get("person")] : []));
+  const [open, setOpen] = useState(() => new Set(searchParams.get("person") ? [searchParams.get("person")] : []));
   const [hrRows, setHrRows] = useState({});
 
   const loadHr = useCallback(() => {
@@ -139,15 +175,16 @@ export default function StaffManager({ initialStaff, roles, org, canManage, canF
           </thead>
           <tbody>
             {tools.shown.map((p) => {
-              const expanded = canFile && open.has(p.id);
+              // Without the HR file, a row opens the person's details (CEO change request #38).
+              const expanded = open.has(p.id);
               const kpi = hrRows[p.id]?.kpi;
               return (
               <Fragment key={p.id}>
               <tr
                 id={`staff-${p.id}`}
                 data-entity={`user:${p.id}`}
-                onClick={canFile ? () => toggle(p.id) : undefined}
-                className={`scroll-mt-4 border-t border-white/5 hover:bg-white/[0.03] ${canFile ? "cursor-pointer" : ""} ${expanded ? "bg-white/[0.04]" : ""}`}
+                onClick={() => toggle(p.id)}
+                className={`scroll-mt-4 cursor-pointer border-t border-white/5 hover:bg-white/[0.03] ${expanded ? "bg-white/[0.04]" : ""}`}
               >
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
@@ -184,7 +221,7 @@ export default function StaffManager({ initialStaff, roles, org, canManage, canF
                   </td>
                 )}
                 <td className="px-4 py-3 text-end">
-                  {canFile ? (
+                  {canFile || !canManage ? (
                     <span
                       className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 transition-transform ${expanded ? "rotate-180 text-white" : ""}`}
                       aria-label={t("erp.staffFile.open")}
@@ -196,7 +233,7 @@ export default function StaffManager({ initialStaff, roles, org, canManage, canF
                   ) : canManage && (
                     <button
                       type="button"
-                      onClick={() => setEditing(p)}
+                      onClick={(e) => (e.stopPropagation(), setEditing(p))}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 hover:bg-white/10 hover:text-white"
                       aria-label={t("common.edit")}
                     >
@@ -208,6 +245,9 @@ export default function StaffManager({ initialStaff, roles, org, canManage, canF
               {expanded && (
                 <tr className="border-t border-white/5 bg-white/[0.02]">
                   <td colSpan={cols} className="px-4 py-5">
+                    {!canFile ? (
+                      <PersonDetails person={p} org={org} roleName={roleName} isMe={p.id === meId} online={online.has(p.id)} />
+                    ) : (
                     <EmployeeFile
                       person={p}
                       hrRow={hrRows[p.id]}
@@ -223,6 +263,7 @@ export default function StaffManager({ initialStaff, roles, org, canManage, canF
                       }}
                       onHrChanged={loadHr}
                     />
+                    )}
                   </td>
                 </tr>
               )}

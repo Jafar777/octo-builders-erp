@@ -2,6 +2,7 @@
 
 import PageLinks from "@/components/dashboard/PageLinks";
 import { PROFILE_PAGES } from "@/components/erp/profile/profilePages";
+import HrTabs from "@/components/erp/hr/HrTabs";
 import SecurityCard from "@/components/erp/security/SecurityCard";
 import MyAssets from "@/components/erp/purchasing/MyAssets";
 
@@ -109,6 +110,7 @@ export default function ProfilePage() {
 
   return (
     <div>
+      <HrTabs current="profile" />
       <PageHeader title={t("erp.nav.profile")} subtitle={t("erp.profile.subtitle")} actions={<PageLinks pages={PROFILE_PAGES} current="profile" />} />
       {!user ? (
         <Card>

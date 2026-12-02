@@ -36,7 +36,7 @@ export async function POST(request) {
   const start = fromLocal(b.date, b.time || "10:00", tz);
   if (!start) return fail("invalid_date");
   const length = Math.min(600, Math.max(15, Number(b.minutes) || 60));
-  const participants = [...new Set((Array.isArray(b.participants) ? b.participants : []).filter(isObjectId))].slice(0, 50);
+  const participants = [...new Set((Array.isArray(b.participants) ? b.participants : []).filter(isObjectId))].slice(0, 200);
   const meeting = await Meeting.create({
     kind: MEETING_KINDS.includes(b.kind) ? b.kind : "internal",
     title,

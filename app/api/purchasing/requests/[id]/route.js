@@ -29,7 +29,7 @@ export async function PATCH(request, { params }) {
   if (!pr) return notFound();
   const b = await readJson(request);
   const tell = async (type, recipients) =>
-    notify({ type, recipients: recipients.filter(Boolean).map(String).filter((r) => r !== user.id), actor: user, params: { title: pr.title, number: pr.number }, link: "/dashboard/orders?type=purchase", entityType: "purchase", entityId: pr._id });
+    notify({ type, recipients: recipients.filter(Boolean).map(String).filter((r) => r !== user.id), actor: user, params: { actor: user.name || user.email || "", title: pr.title, number: pr.number }, link: "/dashboard/orders?type=purchase", entityType: "purchase", entityId: pr._id });
 
   if (b.action === "approve" || b.action === "reject") {
     if (pr.status !== "pending" || !canDecidePurchase(user, pr)) return forbidden();

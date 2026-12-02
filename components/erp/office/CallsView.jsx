@@ -1,5 +1,6 @@
 "use client";
 
+import { MediaList } from "@/components/erp/office/OfficeMedia";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCheck, PhoneCall } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -60,6 +61,11 @@ export default function CallsView({ refreshKey, clientId = null, compact = false
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-white">{x.summary}</p>
                 {x.outcome && <p className="mt-0.5 whitespace-pre-wrap text-xs text-white/60">{x.outcome}</p>}
+                {x.attachments?.length > 0 && (
+                  <div className="mt-1.5">
+                    <MediaList items={x.attachments} />
+                  </div>
+                )}
                 <p className="mt-0.5 text-[11px] text-white/45">
                   {[x.client?.name || x.contactName, x.contactPhone, x.by?.name, formatDateTime(x.at, lang)].filter(Boolean).join(" · ")}
                   {x.callback && !x.callbackDoneAt && <span className="ms-2 text-amber-300">{t("erp.office.calls.toReturn")}</span>}

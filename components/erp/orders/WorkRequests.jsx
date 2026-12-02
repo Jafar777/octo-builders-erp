@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteOrderButton from "@/components/erp/orders/DeleteOrderButton";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, XCircle, Zap } from "lucide-react";
@@ -96,6 +97,7 @@ export default function WorkRequests({ decides = false, only = "" }) {
             </Button>
           </>
         )}
+        <DeleteOrderButton kind="work" id={r.id} onDeleted={load} />
         {r.mine && r.status === "pending" && (
           <Button variant="ghost" onClick={() => decide(r, "cancel")}>
             {t("common.cancel")}

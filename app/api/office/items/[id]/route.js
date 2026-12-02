@@ -4,7 +4,7 @@ import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils"
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
-import { canMove, itemCode, PRIORITIES } from "@/lib/office";
+import { canMove, cleanAttachments, itemCode, PRIORITIES } from "@/lib/office";
 import { answersItem, canUseOffice, dueFor, officeStaffIds, OFFICE_LINK, seesItem, serializeItems, tellReceivers } from "@/lib/officeServer";
 import OfficeItem from "@/models/OfficeItem";
 import Task from "@/models/Task";
@@ -44,7 +44,9 @@ export async function PATCH(request, { params }) {
   const now = new Date();
   const code = itemCode(item.number);
   const text = clip(b.text, 4000);
-  const log = (kind, extra = {}) => item.updates.push({ kind, text, by: user.id, at: now, ...extra });
+  // A note or reply may carry files, pictures, voice notes and links (CEO change request #13).
+  const attachments = cleanAttachments(b.attachments);
+  const log = (kind, extra = {}) => item.updates.push({ kind, text, by: user.id, at: now, attachments: ["note", "reply"].includes(kind) ? attachments : [], ...extra });
   // Tell the office (and whoever logged it) of an answer.
   const tellOffice = async (type) => {
     const recipients = [...new Set([idStr(item.createdBy), ...(await officeStaffIds())])].filter((id) => id && id !== user.id);
@@ -113,7 +115,7 @@ export async function PATCH(request, { params }) {
       break;
     }
     case "note": {
-      if (!text) return fail("office_text_required");
+      if (!text && !attachments.length) return fail("office_text_required");
       log("note");
       await item.save();
       if (asker && !office) await tellOffice("office.admin_note");
@@ -131,7 +133,7 @@ export async function PATCH(request, { params }) {
     case "reply":
     case "done": {
       if (!answers) return forbidden();
-      if (b.action === "reply" && !text) return fail("office_text_required");
+      if (b.action === "reply" && !text && !attachments.length) return fail("office_text_required");
       if (b.action === "acknowledge" && !canMove(item, "acknowledged", "receiver")) return fail("invalid_transition", 409);
       if (b.action === "done" && !canMove(item, "done", "receiver")) return fail("invalid_transition", 409);
       if (!item.firstResponseAt) item.firstResponseAt = now;

@@ -14,7 +14,7 @@ export async function PUT(request) {
   if (!user || user.limited) return forbidden();
   if (user.actingAs) return fail("view_as_read_only", 403);
   const b = await readJson(request);
-  const homeLayout = b?.reset ? { order: [], hidden: [], tiles: [] } : { order: keys(b?.order, 30), hidden: keys(b?.hidden, 30), tiles: keys(b?.tiles, 8) };
+  const homeLayout = b?.reset ? { order: [], hidden: [], tiles: [] } : { order: keys(b?.order, 30), hidden: keys(b?.hidden, 30), tiles: keys(b?.tiles, 16) };
   await User.updateOne({ _id: user.id }, { $set: { homeLayout } });
   return NextResponse.json({ layout: homeLayout });
 }

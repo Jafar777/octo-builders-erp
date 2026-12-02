@@ -21,7 +21,6 @@ import {
   BarChart3,
   Wallet,
   UserRound,
-  Gift,
   GraduationCap,
   Activity,
   ClipboardCheck,
@@ -76,7 +75,8 @@ const NAV = [
       // Everyone else: their requests to the office, and what it sent them / their department.
       { href: "/dashboard/office/requests", key: "officeRequests", icon: Inbox, also: ["/dashboard/office/inbox"], when: (u) => !u.permissions.includes("office.manage") },
       // Profile, and attendance & salary as a button in its header (PageLinks).
-      { folder: "profile", icon: UserRound, children: PROFILE_PAGES },
+      // Staff find their profile under Human resources (CEO change request #44); a customer's stays here.
+      { folder: "profile", icon: UserRound, children: [{ ...PROFILE_PAGES[0], show: (u) => !u.isStaff }] },
       // One "Tasks" link for all the task pages: it opens the first one the person may see,
       // stays lit on all of them, and each page's header links to the others (PageLinks).
       // A single visible page shows as itself.
@@ -99,7 +99,6 @@ const NAV = [
       // Leave, overtime and purchases: everyone asks here, whoever decides answers here.
       { href: "/dashboard/orders", key: "orders", icon: ClipboardCheck, staff: true, badge: "orders", also: ["/dashboard/overtime", "/dashboard/purchasing"] },
       { href: "/dashboard/kpi", key: "kpi", icon: Gauge, staff: true },
-      { href: "/dashboard/bonus", key: "bonus", icon: Gift, staff: true },
       { href: "/dashboard/messages", key: "messages", icon: MessagesSquare, staff: true, badge: "messages", exact: true },
       // The company file server (office share through the file gateway).
       { href: "/dashboard/files", key: "files", icon: HardDrive, staff: true },
@@ -160,7 +159,13 @@ export const visibleNavKeys = (user) => NAV.flatMap((g) => pagesOf(visibleEntrie
 // The dashboard frame, with the person's look (Appearance page) around it.
 export default function DashboardShell({ user, traineeIds = [], companyAppearance = null, children }) {
   return (
-    <AppearanceProvider initialMine={user.ui?.appearance} initialCompany={companyAppearance} legacyTheme={user.ui?.theme} actingAs={Boolean(user.actingAs)}>
+    // Appearance turned off for them (Roles page): the company look only.
+    <AppearanceProvider
+      initialMine={pageAllowed(user, "appearance") ? user.ui?.appearance : null}
+      initialCompany={companyAppearance}
+      legacyTheme={pageAllowed(user, "appearance") ? user.ui?.theme : null}
+      actingAs={Boolean(user.actingAs)}
+    >
       <ShellFrame user={user} traineeIds={traineeIds}>
         {children}
       </ShellFrame>
@@ -517,7 +522,8 @@ function ShellFrame({ user, traineeIds = [], children }) {
             {/* On phones these live in the "More" sheet. */}
             <span className="hidden items-center gap-2 lg:flex">
               {["ceo", "coder"].includes(user.role) && !user.actingAs && <ViewAsButton />}
-              <ThemeButton theme={theme} onChange={changeTheme} />
+              {/* Hidden when the CEO turned Appearance off for them (Roles page). */}
+              {pageAllowed(user, "appearance") && <ThemeButton theme={theme} onChange={changeTheme} />}
               <ShortcutsButton onClick={openHelp} />
               <LanguageSwitch compact />
             </span>
@@ -563,7 +569,7 @@ function ShellFrame({ user, traineeIds = [], children }) {
         badgeOf={badgeOf}
         user={user}
         theme={theme}
-        onTheme={changeTheme}
+        onTheme={pageAllowed(user, "appearance") ? changeTheme : null}
         onLogout={handleLogout}
         extras={
           <>

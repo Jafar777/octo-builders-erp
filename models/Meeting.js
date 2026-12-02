@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { MEETING_KINDS, MEETING_STATUSES } from "@/lib/office";
+import { ATTACHMENT_SCHEMA, MEETING_KINDS, MEETING_STATUSES } from "@/lib/office";
 
 const { ObjectId } = mongoose.Schema.Types;
 
@@ -26,11 +26,18 @@ const MeetingSchema = new mongoose.Schema(
           owner: { type: ObjectId, ref: "User", default: null },
           due: { type: Date, default: null },
           item: { type: ObjectId, ref: "OfficeItem", default: null },
+          // What the decision became (CEO change request #11): a tracked office item, a
+          // task in the owner's list, or a reminder sent to the owner on its day.
+          as: { type: String, enum: ["item", "task", "reminder"], default: "item" },
+          task: { type: ObjectId, ref: "Task", default: null },
+          reminded: { type: Boolean, default: false },
         },
         { _id: true }
       ),
     ],
     status: { type: String, enum: MEETING_STATUSES, default: "scheduled" },
+    // Files, pictures, voice notes and links (lib/office.js cleanAttachments).
+    attachments: ATTACHMENT_SCHEMA,
     organizer: { type: ObjectId, ref: "User", required: true },
   },
   { timestamps: true }

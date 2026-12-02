@@ -3,6 +3,7 @@
 import Link from "next/link";
 import PageLinks from "@/components/dashboard/PageLinks";
 import { PROFILE_PAGES } from "@/components/erp/profile/profilePages";
+import HrTabs from "@/components/erp/hr/HrTabs";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -20,6 +21,7 @@ export default function MyAttendance({ initialMonth }) {
 
   return (
     <div>
+      <HrTabs current="attendance" />
       <PageHeader
         title={t("erp.nav.attendance")}
         subtitle={t("erp.hr.mySubtitle")}

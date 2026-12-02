@@ -1,5 +1,6 @@
 "use client";
 
+import DeleteOrderButton from "@/components/erp/orders/DeleteOrderButton";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, Package, Plus, Receipt, Truck, X } from "lucide-react";
@@ -190,6 +191,7 @@ export default function PurchasingCenter({ mode = "ordersFull" }) {
                     <SmallBtn icon={Plus} label={t("erp.purchasing.addAsset")} onClick={() => act(r, { action: "asset", type: "other" })} />
                   )}
                   {r.status === "pending" && tab === "mine" && <SmallBtn icon={X} label={t("common.cancel")} onClick={() => act(r, { action: "cancel" })} />}
+                  <DeleteOrderButton kind="purchase" id={r.id} onDeleted={load} />
                 </div>
               </li>
             ))}

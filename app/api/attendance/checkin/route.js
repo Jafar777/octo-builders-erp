@@ -3,7 +3,8 @@ import { requireStaff } from "@/lib/currentUser";
 import { fail, forbidden } from "@/lib/apiUtils";
 import { audit } from "@/lib/audit";
 import { localParts } from "@/lib/attendance";
-import { todayIn } from "@/lib/hr";
+import { personalWorkHours, todayIn } from "@/lib/hr";
+import { daySchedule } from "@/lib/workDays";
 import { getSettings } from "@/lib/settings";
 import RawPunch, { ACTIVE_PUNCH } from "@/models/RawPunch";
 import User from "@/models/User";
@@ -15,9 +16,12 @@ export async function GET() {
   const user = await requireStaff();
   if (!user) return forbidden();
   const settings = await getSettings();
-  const me = await User.findById(user.id, { badgeId: 1 }).lean();
+  const me = await User.findById(user.id, { badgeId: 1, workSchedule: 1 }).lean();
   const tz = settings.hr.timezone;
   const today = todayIn(tz);
+  // Today's working hours (their own schedule over the company's): the overview counts
+  // down to the end of the day from the check-in (CEO change request #43).
+  const sched = daySchedule(today, settings.calendar, personalWorkHours(settings.workHours, me?.workSchedule));
   const punches = me?.badgeId
     ? (await RawPunch.find({ badgeId: me.badgeId, time: { $gte: new Date(Date.now() - 36 * 3600000) }, ...ACTIVE_PUNCH }).sort({ time: 1 }).lean()).filter(
         (p) => localParts(p.time, tz).date === today
@@ -27,6 +31,7 @@ export async function GET() {
     enabled: Boolean(settings.hr.webCheckIn),
     hasBadge: Boolean(me?.badgeId),
     punches: punches.map((p) => ({ time: p.time, source: p.source })),
+    day: { working: sched.working, hours: sched.hours || 0, end: sched.end || "" },
   });
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import HrTabs from "@/components/erp/hr/HrTabs";
 import { useCallback, useEffect, useState } from "react";
 import { Medal, Megaphone, Plus, Trash2, Trophy } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -159,6 +160,7 @@ export default function BonusPage({ initialMonth }) {
 
   return (
     <div className="max-w-5xl">
+      <HrTabs current="bonus" />
       <PageHeader title={t("erp.nav.bonus")} subtitle={t("erp.bonus.subtitle")} actions={<MonthPicker month={month} onChange={setMonth} />} />
       <ErrorText>{error}</ErrorText>
       {!data && !error && <SkeletonCards count={3} />}
@@ -169,16 +171,21 @@ export default function BonusPage({ initialMonth }) {
           <div className="grid gap-3 sm:grid-cols-3">
             {data.places.map((p) => (
               <Card key={p.place} className="text-center">
-                <Trophy size={26} className={`mx-auto ${MEDAL[p.place - 1] || "text-white/60"}`} />
-                <p className="mt-2 text-sm text-white/60">{t("erp.bonus.place", { n: p.place })}</p>
-                <p className="text-2xl font-bold tabular-nums">{data.pool ? money(p.amount, data.currency, lang) : "—"}</p>
-                <p className="text-xs text-white/60">{t("erp.bonus.ofPool", { n: p.percent })}</p>
-                {p.scoreToBeat !== null && (
-                  <p className="mt-2 text-xs text-white/55">
-                    {t("erp.bonus.scoreAtPlace", { score: p.scoreToBeat })}
-                    {p.holderName ? ` · ${p.holderName}` : ""}
-                  </p>
+                {/* The winner's name big, then the amount, then the share small (CEO change request #42). */}
+                <p className={`flex items-center justify-center gap-1.5 text-sm font-medium ${MEDAL[p.place - 1] || "text-white/60"}`}>
+                  <Trophy size={18} /> {t("erp.bonus.place", { n: p.place })}
+                </p>
+                {p.holderName && (
+                  <span className="mt-3 flex justify-center">
+                    <Avatar name={p.holderName} src={p.holderAvatar} size={44} />
+                  </span>
                 )}
+                <p className="mt-2 text-2xl font-bold" dir="auto">
+                  {p.holderName || <span className="text-white/40">{t("erp.bonus.noWinner")}</span>}
+                </p>
+                <p className="mt-1 text-lg font-semibold tabular-nums text-amber-200">{data.pool ? money(p.amount, data.currency, lang) : "—"}</p>
+                <p className="text-[11px] text-white/50">{t("erp.bonus.ofPool", { n: p.percent })}</p>
+                {p.scoreToBeat !== null && <p className="mt-2 text-[11px] text-white/45">{t("erp.bonus.scoreAtPlace", { score: p.scoreToBeat })}</p>}
               </Card>
             ))}
           </div>

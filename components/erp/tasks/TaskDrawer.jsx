@@ -210,6 +210,15 @@ function ReviewForm({ task, lookups, access, onDone }) {
 // The task's reviewers in order: done, waiting now, or still to come.
 function ReviewChain({ task }) {
   const { t } = useLanguage();
+  // The GM / CEO's own work: nobody above them reviews it.
+  if (task.selfReview && task.status !== "submitted") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-white/60">{t("erp.reviews.chain")}</span>
+        <span className="rounded-full border border-emerald-400/40 px-2.5 py-0.5 text-emerald-200">{t("erp.reviews.selfReview")}</span>
+      </div>
+    );
+  }
   const levels = reviewPlan(task);
   const waiting = task.status === "submitted" ? pendingLevel(task) : null;
   const approved = new Set(task.status === "approved" ? levels : task.reviews.filter((r) => r.decision === "approve").map((r) => r.level));

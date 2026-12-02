@@ -161,6 +161,7 @@ export function MoreSheet({ open, onClose, groups, pinned, isActive, badgeOf, us
               ))}
               <section className="mt-3 space-y-2 border-t border-white/10 px-2 pt-4">
                 <div className="flex flex-wrap items-center gap-2">
+                  {onTheme && (
                   <button
                     type="button"
                     onClick={() => onTheme(theme === "light" ? "dark" : "light")}
@@ -169,6 +170,7 @@ export function MoreSheet({ open, onClose, groups, pinned, isActive, badgeOf, us
                     {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
                     {t(theme === "light" ? "mobile.dark" : "mobile.light")}
                   </button>
+                  )}
                   {extras}
                 </div>
                 <button type="button" onClick={onLogout} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-red-400 active:bg-red-500/10">

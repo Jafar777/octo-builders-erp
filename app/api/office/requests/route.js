@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/currentUser";
 import { fail, forbidden, readJson } from "@/lib/apiUtils";
 import { notify } from "@/lib/notify";
-import { ADMIN_REQUEST_TYPES } from "@/lib/office";
+import { ADMIN_REQUEST_CHOICES } from "@/lib/office";
 import { createItem, officeStaffIds, OFFICE_LINK, serializeItems } from "@/lib/officeServer";
 import OfficeItem from "@/models/OfficeItem";
 
@@ -22,7 +22,7 @@ export async function POST(request) {
   const user = await getCurrentUser();
   if (!user?.isStaff || user.limited) return forbidden();
   const b = await readJson(request);
-  if (!ADMIN_REQUEST_TYPES.includes(b.adminType)) return fail("invalid_request");
+  if (!ADMIN_REQUEST_CHOICES.includes(b.adminType)) return fail("invalid_request");
   const title = clip(b.title, 300);
   if (!title) return fail("office_text_required");
   const item = await createItem(user, { kind: "admin_request", adminType: b.adminType, title, details: clip(b.details, 2000), requester: user.id });

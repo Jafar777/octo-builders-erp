@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isTopRole } from "@/lib/permissions";
 import { requireStaff } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils";
 import { audit } from "@/lib/audit";
@@ -42,9 +43,11 @@ export async function DELETE(request, { params }) {
   const intake = await load(params);
   if (!intake) return notFound();
   if (!canSeeIntake(user, intake)) return notFound();
-  if (intake.status !== "new") return fail("intake_locked", 409);
-  if (!isIntakePlanner(user) && intake.createdBy.toString() !== user.id) return forbidden();
-  await ProjectIntake.deleteOne({ _id: intake._id, status: "new" });
+  // The CEO deletes any form for good (CEO change request #27); others only new ones.
+  const top = isTopRole(user.role);
+  if (!top && intake.status !== "new") return fail("intake_locked", 409);
+  if (!top && !isIntakePlanner(user) && intake.createdBy.toString() !== user.id) return forbidden();
+  await ProjectIntake.deleteOne({ _id: intake._id, ...(top ? {} : { status: "new" }) });
   await audit(user, "project.intake_deleted", { entityType: "intake", entityId: intake._id, summary: `#${intake.number}` });
   return NextResponse.json({ ok: true });
 }
