@@ -9,19 +9,18 @@ import { Button, ErrorText, Input, Select } from "@/components/erp/ui/fields";
 import { SkeletonList } from "@/components/erp/ui/Loading";
 import { AGAIN_REASONS } from "@/lib/hybrid";
 
-const START = ["new", "again", "rejected"]; // new work: asked for, the stage's manager gives its hours
+const START = ["new", "again", "rejected"]; // new work: starts now with the hours they give
 const MINE = ["resume", "planned", "redo"]; // theirs already: that one starts
 const ASK = ["taken", "stage", "fixed", "client"]; // someone decides
 
 // "Start work": project → stage → room / drawing. The system says what's already there
-// and what starting means, before anything is started (lib/hybridServer.js). New work is
-// asked for with the hours expected; the stage's department manager sets them, then it's
-// on the Gantt and can start. Urgent work comes before the plan and pauses the task
-// they're on, in the same approval.
+// and what starting means, before anything is started (lib/hybridServer.js). New work
+// starts now with the hours the employee gives (no approval): the task they're on pauses and
+// their planned work moves after it (with a reason). Only a task the CEO fixed goes to the CEO.
 export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
   const { t, lang } = useLanguage();
   const [projects, setProjects] = useState(null);
-  const [form, setForm] = useState({ projectId: "", stage: "", title: "", other: "", type: "", hours: "", reason: "", again: "", urgent: false });
+  const [form, setForm] = useState({ projectId: "", stage: "", title: "", other: "", type: "", hours: "", reason: "", again: "" });
   const [info, setInfo] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -48,7 +47,7 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
   const itemId = project?.rows && form.title.startsWith("#") ? form.title.slice(1) : "";
   const title = itemId ? "" : form.title === "+" ? form.other.trim() : form.title;
   const picked = Boolean(stage && (form.title !== "+" || form.other.trim()));
-  const ask = { projectId: form.projectId, stage: form.stage, title, itemId, type: form.type, hours: form.hours, reason: form.reason, again: form.again, urgent: form.urgent };
+  const ask = { projectId: form.projectId, stage: form.stage, title, itemId, type: form.type, hours: form.hours, reason: form.reason, again: form.again, urgent: true };
   const asked = JSON.stringify({ ...ask, reason: Boolean(form.reason.trim()) });
 
   // What's there, read again whenever the choice changes.
@@ -75,7 +74,8 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
     setBusy(mode);
     setError("");
     try {
-      await api("/api/tasks/self-start", { method: "POST", body: { mode, ...ask, ...extra } });
+      const res = await api("/api/tasks/self-start", { method: "POST", body: { mode, ...ask, ...extra } });
+      if (mode === "start" && res?.task) return onStarted(res.task);
       setSent(mode);
     } catch (err) {
       setError(errorText(t, err));
@@ -174,35 +174,27 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
 
           {START.includes(shown.outcome) && shown.needs !== "again" && !sent && (
             <div className="space-y-3">
-              {box("", <p>{t("erp.startWork.askHint")}</p>)}
+              {box("", <p>{t("erp.startWork.startHint")}</p>)}
               <div className="grid items-end gap-4 sm:grid-cols-2">
-                <Input type="number" min="0.5" max="200" step="0.5" dir="ltr" label={t("erp.startWork.hoursAsk", { h: shown.suggested })} value={form.hours} onChange={(hours) => set({ hours })} placeholder={String(shown.suggested)} />
-                <p className="pb-3 text-sm text-white/60">{shown.start && shown.end && t(form.urgent ? "erp.startWork.whenUrgent" : "erp.startWork.when", { from: formatDateTime(shown.start, lang), to: formatDateTime(shown.end, lang) })}</p>
+                <Input type="number" min="0.5" max="200" step="0.5" dir="ltr" label={t("erp.startWork.hours", { h: shown.suggested })} value={form.hours} onChange={(hours) => set({ hours })} placeholder={String(shown.suggested)} />
+                <p className="pb-3 text-sm text-white/60">{shown.start && shown.end && t("erp.startWork.whenNow", { from: formatDateTime(shown.start, lang), to: formatDateTime(shown.end, lang) })}</p>
               </div>
-              <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-sm">
-                <input type="checkbox" className="mt-1" checked={form.urgent} onChange={(e) => set({ urgent: e.target.checked })} />
-                <span>
-                  <span className="font-medium">{t("erp.startWork.urgent")}</span>
-                  <span className="block text-xs text-white/55">{t("erp.startWork.urgentHint")}</span>
-                </span>
-              </label>
-              {form.urgent && shown.running && box("amber", <p>{t("erp.startWork.pausesAfter", { n: shown.running.number, title: shown.running.title })}</p>)}
-              {form.urgent && shown.pushes.length > 0 &&
+              {shown.running && box("amber", <p>{t("erp.startWork.pauses", { n: shown.running.number, title: shown.running.title })}</p>)}
+              {shown.pushes.length > 0 &&
                 box(
                   "amber",
                   <p className="flex items-start gap-2">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {t("erp.startWork.pushes", { list: list(shown.pushes) })}
                   </p>
                 )}
-              {form.urgent && shown.fixed.length > 0 && box("amber", <p>{t("erp.startWork.out.fixed", { list: list(shown.fixed) })}</p>)}
-              <Input label={t(form.urgent ? "erp.startWork.whyUrgent" : "erp.startWork.note")} value={form.reason} onChange={(reason) => set({ reason })} />
+              {shown.pushes.length > 0 && <Input label={t("erp.startWork.pushWhy")} value={form.reason} onChange={(reason) => set({ reason })} />}
             </div>
           )}
           {ASK.includes(shown.outcome) && !sent && <Input label={t("erp.startWork.why")} value={form.reason} onChange={(reason) => set({ reason })} />}
         </>
       )}
 
-      {sent && box("green", <p>{t(sent === "help" ? "erp.startWork.helpSent" : START.includes(shown?.outcome) ? "erp.startWork.sentToManager" : "erp.startWork.sent")}</p>)}
+      {sent && box("green", <p>{t(sent === "help" ? "erp.startWork.helpSent" : shown?.outcome === "fixed" ? "erp.startWork.sentToCeo" : "erp.startWork.sent")}</p>)}
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
@@ -229,8 +221,8 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
           </Button>
         )}
         {shown && START.includes(shown.outcome) && !sent && (
-          <Button onClick={() => send("ask")} loading={busy === "ask"} disabled={Boolean(busy) || shown.needs === "again" || (form.urgent && !form.reason.trim())}>
-            <Send size={16} /> {t("erp.startWork.askManager")}
+          <Button onClick={() => send("start")} loading={busy === "start"} disabled={Boolean(busy) || shown.needs === "again" || (shown.pushes.length > 0 && !form.reason.trim())}>
+            <Play size={16} /> {t("erp.startWork.start")}
           </Button>
         )}
       </div>
