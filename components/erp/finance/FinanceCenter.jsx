@@ -24,10 +24,11 @@ import Books from "@/components/erp/finance/Books";
 import Budgets from "@/components/erp/finance/Budgets";
 import CashForecast from "@/components/erp/finance/CashForecast";
 import BankMatching from "@/components/erp/finance/BankMatching";
+import FinanceSalaries from "@/components/erp/finance/FinanceSalaries";
 import { useFinanceLookups } from "@/components/erp/finance/useFinanceLookups";
 import { SkeletonCards, SkeletonChart } from "@/components/erp/ui/Loading";
 
-const TABS = ["overview", "projects", "sales", "invoices", "books", "budgets", "forecast", "expenses", "purchases", "transfers", "bank", "clients", "pricing", "settings"];
+const TABS = ["overview", "projects", "sales", "invoices", "books", "budgets", "forecast", "expenses", "salaries", "purchases", "transfers", "bank", "clients", "pricing", "settings"];
 // Tabs that need more than finance.view: invoices are also open to invoices.manage alone.
 const NEEDS_MANAGE = ["settings", "bank"];
 
@@ -96,7 +97,7 @@ export default function FinanceCenter() {
   const years = Array.from({ length: 5 }, (_, i) => String(new Date().getFullYear() - i));
   // The purchase record, suppliers and assets: those who approve purchases or keep the assets.
   const seesPurchases = ["purchasing.approve", "assets.manage"].some((p) => user?.permissions?.includes(p));
-  const visible = TABS.filter((k) => (!NEEDS_MANAGE.includes(k) || canManage) && (k !== "purchases" || seesPurchases) && (k !== "sales" || user?.permissions?.includes("sales.manage")));
+  const visible = TABS.filter((k) => (!NEEDS_MANAGE.includes(k) || canManage) && (k !== "purchases" || seesPurchases) && (k !== "sales" || user?.permissions?.includes("sales.manage")) && (k !== "salaries" || ["payroll.view", "attendance.view"].every((p) => user?.permissions?.includes(p))));
   const tab = visible.includes(picked) ? picked : "overview";
 
   return (
@@ -144,6 +145,7 @@ export default function FinanceCenter() {
           {tab === "books" && <Books lookups={lookups} canManage={canManage} />}
           {tab === "budgets" && <Budgets lookups={lookups} year={year} canManage={canManage} />}
           {tab === "forecast" && <CashForecast />}
+          {tab === "salaries" && <FinanceSalaries />}
           {tab === "bank" && canManage && <BankMatching lookups={lookups} />}
           {tab === "purchases" && seesPurchases && <PurchasingCenter mode="finance" />}
           {tab === "transfers" && <Transfers lookups={lookups} canManage={canManage} onChanged={load} />}

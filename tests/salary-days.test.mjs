@@ -29,7 +29,7 @@ ok("full month = full salary", full.pay.net === 1000 && full.pay.hoursDeduction 
 
 const absent = run(punchesExcept("2026-09-14"));
 ok("absent day: status absent + warning", absent.day["2026-09-14"].status === "absent" && absent.day["2026-09-14"].warnings.includes("absent_unjustified"));
-ok("absent day: exactly that day's salary, 8h × 5 = 40, deducted", absent.pay.absentDays === 1 && absent.pay.absenceDeduction === 40 && absent.pay.missingHours === 0 && absent.pay.net === 960, JSON.stringify(absent.pay));
+ok("absent day: its 8h aren't earned, 192h × 5 = 960", absent.pay.absentDays === 1 && absent.pay.earnedHours === 192 && absent.pay.missingHours === 0 && absent.pay.net === 960, JSON.stringify(absent.pay));
 ok("absent day counts as 1 warning", absent.pay.warnings === 1);
 
 const sick = run(punchesExcept("2026-09-14"), [{ type: "sick", from: "2026-09-14", to: "2026-09-14" }]);
@@ -41,7 +41,7 @@ ok("sick day: counted as a full 8h day, full salary", sick.day["2026-09-14"].cou
 const extra = ["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-05"].flatMap((d) => [p(d, "17:00"), p(d, "19:00")]);
 const covered = run([...punchesExcept("2026-09-14"), ...extra]);
 const otPay = 8 * 5 * settings.workHours.overtimeMultiplier;
-ok("overtime doesn't cancel an absence: day deducted, overtime paid, warning kept", covered.pay.absenceDeduction === 40 && covered.pay.overtimeHours === 8 && Math.abs(covered.pay.overtimePay - (settings.hr.payOvertime ? otPay : 0)) < 0.01 && covered.pay.warnings === 1, JSON.stringify(covered.pay));
+ok("overtime doesn't cancel an absence: day not earned, overtime paid, warning shown", covered.pay.earnedHours === 192 && covered.pay.overtimeHours === 8 && Math.abs(covered.pay.overtimePay - (settings.hr.payOvertime ? otPay : 0)) < 0.01 && covered.pay.warnings === 1, JSON.stringify(covered.pay));
 
 // A 6-hour day is paid its 6 hours: 2 missing hours, no absence.
 const shortDay = run([...punchesExcept("2026-09-14"), p("2026-09-14", "09:00"), p("2026-09-14", "15:00")]);

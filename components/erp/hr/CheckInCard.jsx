@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarRange, Fingerprint, Hourglass, LogIn, LogOut, Timer } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CalendarRange, Fingerprint, Hourglass, Lock, LogIn, LogOut, Timer, Wallet } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { api, errorText } from "@/lib/clientApi";
 import { formatClock } from "@/lib/formatTime";
 import { Button, ErrorText } from "@/components/erp/ui/fields";
 import { Skeleton } from "@/components/erp/ui/Loading";
-import { hm } from "@/components/erp/hr/hrUi";
+import { hm, money } from "@/components/erp/hr/hrUi";
 
 const HOUR = 3600000;
 
@@ -131,6 +132,25 @@ export default function CheckInCard({ month = null }) {
       {/* 5. Hours this month out of the month's required hours. */}
       {showMonth && (
         <Cell icon={CalendarRange} label={t("erp.checkin.monthHours")} value={hm(month.worked || 0)} hint={required ? `${t("erp.hr.of")} ${hm(required)}` : ""} />
+      )}
+      {/* 6. Earned this month: starts at 0, every counted hour adds the month's rate. */}
+      {showMonth && month.pay?.locked && (
+        <Link href="/dashboard/hr" className="flex min-w-[9.5rem] flex-1 items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5 hover:bg-white/[0.07]">
+          <Lock size={18} className="shrink-0 text-white/50" />
+          <div className="min-w-0">
+            <p className="text-[11px] text-white/55">{t("erp.hr.earn.title")}</p>
+            <p className="text-sm font-semibold text-white/80">{t("erp.hr.earn.unlock")}</p>
+          </div>
+        </Link>
+      )}
+      {showMonth && month.pay && !month.pay.locked && (
+        <Cell
+          icon={Wallet}
+          label={t("erp.hr.earn.title")}
+          value={money(month.pay.earned, month.pay.currency, lang)}
+          hint={t("erp.hr.earn.cardHint", { rate: money(month.pay.hourlyRate, month.pay.currency, lang), full: money(month.pay.fullMonth, month.pay.currency, lang) })}
+          tone="text-emerald-300"
+        />
       )}
       <div className="w-full empty:hidden">
         <ErrorText>{error}</ErrorText>

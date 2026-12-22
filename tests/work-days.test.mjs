@@ -71,10 +71,10 @@ const ep = computePayroll({ salary: { amount: 1000 }, summary: extra, settings: 
 ok("3h above the month → overtime", extra.overtimeHours === 3 && ep.overtimeHours === 3, JSON.stringify(extra));
 ok("overtime pay = hours × hourly rate × multiplier", Math.abs(ep.overtimePay - 3 * (1000 / extra.requiredHours) * 1.5) < 0.01 && ep.hoursDeduction === 0, JSON.stringify(ep));
 
-const closedMonth = computePayroll({ salary: { amount: 1000 }, summary: { ...extra, requiredHours: 200, overallHours: 210, manualBonus: 0, warnings: 0 }, settings: week, closed: true });
+const closedMonth = computePayroll({ salary: { amount: 1000 }, summary: { ...extra, monthHours: 200, requiredHours: 200, overallHours: 210, manualBonus: 0, warnings: 0 }, settings: week, closed: true });
 ok("closed month: 210h of 200h → 10h overtime at 5/h × 1.5 = 75", closedMonth.overtimeHours === 10 && closedMonth.overtimePay === 75 && closedMonth.net === 1075, JSON.stringify(closedMonth));
-const under = computePayroll({ salary: { amount: 1000 }, summary: { ...extra, requiredHours: 200, overallHours: 190, manualBonus: 0, warnings: 0 }, settings: week, closed: true });
-ok("closed month: 190h of 200h → 10h deducted, no overtime", under.overtimePay === 0 && under.hoursDeduction === 50 && under.net === 950, JSON.stringify(under));
+const under = computePayroll({ salary: { amount: 1000 }, summary: { ...extra, monthHours: 200, requiredHours: 200, overallHours: 190, manualBonus: 0, warnings: 0 }, settings: week, closed: true });
+ok("closed month: 190h of 200h → earns 190h × 5 = 950, no overtime", under.overtimePay === 0 && under.earnedHours === 190 && under.net === 950, JSON.stringify(under));
 
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");
 if (fails) process.exit(1);

@@ -141,12 +141,75 @@ function ReceivedPay({ payroll, received, canRecord, userId, month, onSaved }) {
   );
 }
 
+// The month's pay is earned hour by hour (CEO, 22 Dec 2026): the salary ÷ this month's
+// working hours = the month's rate; it starts at 0 and every counted hour adds it.
+function EarnedHeader({ payroll, closed }) {
+  const { t, lang } = useLanguage();
+  const c = payroll.currency;
+  const pct = payroll.fullMonthPay > 0 ? Math.min(100, (payroll.earnedPay / payroll.fullMonthPay) * 100) : 0;
+  return (
+    <div className="mb-4 space-y-2 rounded-xl bg-white/[0.04] p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-white/70">{t("erp.hr.pay.base")}</span>
+        <span className="tabular-nums">{money(payroll.base, c, lang)}</span>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-white/70">{t("erp.hr.earn.monthHours")}</span>
+        <span className="tabular-nums" dir="ltr">{hm(payroll.monthHours)} h</span>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-white/70">
+          {t("erp.hr.earn.rate")} <span className="text-xs text-white/50">({t("erp.hr.earn.rateHow")})</span>
+        </span>
+        <span className="font-semibold tabular-nums text-sky-200">{money(payroll.hourlyRate, c, lang)}</span>
+      </div>
+      <div>
+        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-emerald-400/80" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-1 text-xs text-white/60">
+          {t(closed ? "erp.hr.earn.progressClosed" : "erp.hr.earn.progress", {
+            earned: money(payroll.earnedPay, c, lang),
+            full: money(payroll.fullMonthPay, c, lang),
+            h: hm(payroll.earnedHours),
+            of: hm(Math.max(0, payroll.requiredHours - (payroll.absentHours || 0))),
+          })}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// Shown only — nothing here takes money off.
+function EarnedNotes({ payroll }) {
+  const { t } = useLanguage();
+  const notes = [];
+  if (payroll.absentDays) notes.push(t("erp.hr.earn.absent", { n: payroll.absentDays, h: hm(payroll.absentHours) }));
+  if (payroll.missingHours > 0.01) notes.push(t("erp.hr.earn.missing", { h: hm(payroll.missingHours) }));
+  if (payroll.warnings) notes.push(t("erp.hr.earn.warnings", { n: payroll.warnings }));
+  if (!notes.length) return null;
+  return (
+    <ul className="mt-3 space-y-1 rounded-xl bg-white/[0.03] px-3 py-2 text-xs text-white/60">
+      {notes.map((n) => (
+        <li key={n}>• {n}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function Payslip({ payroll, closed, received = null, canRecord = false, userId, month, onSaved }) {
   const { t, lang } = useLanguage();
   if (!payroll) return null;
   const c = payroll.currency;
   // Fixed salaries (GM / CEO) have no attendance lines.
-  const rows = payroll.fixed
+  const rows = payroll.earnsHourly
+    ? [
+        ["earnedPay", payroll.earnedPay, `${hm(payroll.earnedHours)} h × ${money(payroll.hourlyRate, c, lang)}`],
+        ["overtimePay", payroll.overtimePay, `${hm(payroll.overtimeHours)} h × 1.5`],
+        ["manualBonus", payroll.manualBonus],
+        ["kpiBonus", payroll.kpiBonus],
+      ].filter(([k, v]) => k === "earnedPay" || v)
+    : payroll.fixed
     ? [
         ["base", payroll.base],
         ["manualBonus", payroll.manualBonus],
@@ -183,6 +246,7 @@ export function Payslip({ payroll, closed, received = null, canRecord = false, u
       ) : (
         <>
           {payroll.fixed && <p className="mb-3 rounded-xl bg-white/5 px-3 py-2 text-xs text-white/60">{t("erp.hr.fixedSalary")}</p>}
+          {payroll.earnsHourly && <EarnedHeader payroll={payroll} closed={closed} />}
           <div className="space-y-2 text-sm">
             {rows.map(([key, value, hint]) => (
               <div key={key} className="flex items-center justify-between gap-3">
@@ -195,12 +259,13 @@ export function Payslip({ payroll, closed, received = null, canRecord = false, u
             ))}
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-            <span className="font-semibold">{t("erp.hr.pay.entitled")}</span>
+            <span className="font-semibold">{payroll.earnsHourly && !closed ? t("erp.hr.earn.soFar") : t("erp.hr.pay.entitled")}</span>
             <span className="text-xl font-bold tabular-nums text-brand-orange">{money(payroll.net, c, lang)}</span>
           </div>
-          <p className="mt-2 text-xs text-white/60">
+          <p className={`mt-2 text-xs text-white/60 ${payroll.earnsHourly ? "hidden" : ""}`}>
             {t("erp.hr.hourlyRate")}: <span dir="ltr">{money(payroll.hourlyRate, c, lang)}</span>
           </p>
+          {payroll.earnsHourly && <EarnedNotes payroll={payroll} />}
           {(received || canRecord) && <ReceivedPay key={`${userId}-${month}-${received?.amount ?? ""}`} payroll={payroll} received={received} canRecord={canRecord} userId={userId} month={month} onSaved={onSaved} />}
         </>
       )}
@@ -243,9 +308,6 @@ export default function PersonMonth({ userId, month, onData }) {
       </div>
     );
   const s = data.attendance.summary;
-  // The first deduction step of the warning rules in Settings (CEO request #56: the
-  // explanation follows the settings, it isn't written in).
-  const firstRule = [...(data.settings?.warningRules || [])].filter((r) => r.percent > 0).sort((a, b) => a.count - b.count)[0] || null;
   const dayName = (d) => dateFormat(locale(lang), { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
   return (
@@ -270,7 +332,7 @@ export default function PersonMonth({ userId, month, onData }) {
         />
         <StatTile label={t("erp.hr.overtime")} value={hm(s.overtimeHours)} />
         <StatTile label={t("erp.hr.lateCount")} value={s.lateCount} />
-        <StatTile label={t("erp.hr.warnings")} value={s.warnings} tone={firstRule && s.warnings >= firstRule.count ? "text-red-300" : ""} hint={firstRule ? t("erp.hr.warningsHint", { count: firstRule.count, percent: firstRule.percent }) : t("erp.hr.noWarningDeduction")} />
+        <StatTile label={t("erp.hr.warnings")} value={s.warnings} tone={s.warnings >= 4 ? "text-red-300" : s.warnings ? "text-amber-200" : ""} hint={t("erp.hr.noWarningDeduction")} />
         <StatTile label={t("erp.hr.leaveLeft")} value={data.leave.remaining} hint={`${t("erp.hr.of")} ${data.leave.total}`} />
       </div>
 

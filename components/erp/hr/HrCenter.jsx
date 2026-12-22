@@ -12,6 +12,7 @@ import Avatar from "@/components/erp/ui/Avatar";
 import { Button, Card, ErrorText, Input, PageHeader, Select, Toggle } from "@/components/erp/ui/fields";
 import { hm, money, MonthPicker } from "@/components/erp/hr/hrUi";
 import PersonMonth from "@/components/erp/hr/PersonMonth";
+import MonthEarnings from "@/components/erp/hr/MonthEarnings";
 import FingerprintCenter from "@/components/erp/hr/FingerprintCenter";
 import SalaryUnlock from "@/components/erp/hr/SalaryUnlock";
 import HrTabs from "@/components/erp/hr/HrTabs";
@@ -143,9 +144,6 @@ function PayrollPanel({ data, month, onChanged, settings }) {
     }
   }
 
-  const totals = {};
-  for (const r of data.rows) if (r.payroll?.hasSalary) totals[r.payroll.currency] = (totals[r.payroll.currency] || 0) + r.payroll.net;
-
   return (
     <div className="space-y-5">
       <Card className="flex flex-wrap items-center gap-4">
@@ -154,11 +152,6 @@ function PayrollPanel({ data, month, onChanged, settings }) {
           <Gift size={15} /> {t("erp.hr.bonusOnBonusPage")}
         </Link>
         <div className="ms-auto flex items-center gap-3">
-          {Object.entries(totals).map(([c, v]) => (
-            <span key={c} className="text-sm text-white/70">
-              {t("erp.hr.totalNet")}: <span className="font-semibold text-white">{money(v, c, lang)}</span>
-            </span>
-          ))}
           {closed ? (
             <Button variant="ghost" onClick={() => act("reopen")}>
               <LockOpen size={16} /> {t("erp.hr.reopen")}
@@ -172,45 +165,7 @@ function PayrollPanel({ data, month, onChanged, settings }) {
       </Card>
       {closed && <p className="text-sm text-white/55">{t("erp.hr.closedNote", { at: formatDateTime(data.state.closedAt, lang) })}</p>}
       <ErrorText>{error}</ErrorText>
-      <div className="overflow-x-auto rounded-2xl border border-white/10">
-        <table className="w-full min-w-[860px] text-sm">
-          <thead className="bg-white/[0.04] text-xs text-white/50">
-            <tr>
-              {["name", "base", "hoursDeduction", "warningDeduction", "overtimePay", "manualBonus", "kpiBonus", "net"].map((h) => (
-                <th key={h} className="px-3 py-2.5 text-start font-medium">
-                  {h === "name" ? t("auth.name") : t(`erp.hr.pay.${h}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((r) => {
-              const p = r.payroll;
-              const c = p?.currency || "USD";
-              return (
-                <tr key={r.staff.id} className="border-t border-white/5">
-                  <td className="px-3 py-2.5 font-medium">
-                    {r.staff.name} <TraineeBadge id={r.staff.id} />
-                  </td>
-                  {p?.hasSalary ? (
-                    <>
-                      <td className="px-3 py-2.5 tabular-nums">{money(p.base, c, lang)}</td>
-                      <td className="px-3 py-2.5 tabular-nums text-red-300">{p.hoursDeduction ? `-${money(p.hoursDeduction, c, lang)}` : "—"}</td>
-                      <td className="px-3 py-2.5 tabular-nums text-red-300">{p.warningDeduction ? `-${money(p.warningDeduction, c, lang)} (${p.warningPercent}%)` : p.warningsWaived ? <span className="text-emerald-300">{t("erp.hr.pay65.waivedShort")}</span> : "—"}</td>
-                      <td className="px-3 py-2.5 tabular-nums text-emerald-300">{p.overtimePay ? money(p.overtimePay, c, lang) : "—"}</td>
-                      <td className="px-3 py-2.5 tabular-nums">{p.manualBonus ? money(p.manualBonus, c, lang) : "—"}</td>
-                      <td className="px-3 py-2.5 tabular-nums">{p.kpiBonus ? money(p.kpiBonus, c, lang) : "—"}</td>
-                      <td className="px-3 py-2.5 font-semibold tabular-nums">{money(p.net, c, lang)}</td>
-                    </>
-                  ) : (
-                    <td colSpan={7} className="px-3 py-2.5 text-white/60">{t("erp.hr.noSalary")}</td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <MonthEarnings rows={data.rows} closed={closed} />
     </div>
   );
 }
@@ -241,7 +196,6 @@ function Rules({ settings, onSaved }) {
         <Toggle checked={value.lateIsWarning} onChange={set("lateIsWarning")} label={t("erp.hr.rule.late")} />
         <Toggle checked={value.shortageIsWarning} onChange={set("shortageIsWarning")} label={t("erp.hr.rule.shortage")} />
         <Toggle checked={value.absenceIsWarning} onChange={set("absenceIsWarning")} label={t("erp.hr.rule.absence")} />
-        <Toggle checked={value.deductMissingHours} onChange={set("deductMissingHours")} label={t("erp.hr.rule.deductHours")} />
         <Toggle checked={value.payOvertime} onChange={set("payOvertime")} label={t("erp.hr.rule.overtime")} />
         {value.payOvertime && <Toggle checked={Boolean(value.overtimeNeedsApproval)} onChange={set("overtimeNeedsApproval")} label={t("erp.hr.rule.overtimeApproval")} />}
         {value.shortageIsWarning && (
@@ -253,42 +207,10 @@ function Rules({ settings, onSaved }) {
         <Toggle checked={Boolean(value.webCheckIn)} onChange={set("webCheckIn")} label={t("erp.hr.rule.webCheckIn")} />
         <p className="text-xs text-white/60">{t("erp.hr.rule.webCheckInHint")}</p>
       </div>
-      <div>
-        <p className="mb-2 text-sm font-medium text-white/70">{t("erp.hr.warningRules")}</p>
-        {value.warningRules.map((r, i) => (
-          <div key={i} className="mb-2 flex items-end gap-2">
-            <Input type="number" label={t("erp.hr.fromWarnings")} value={r.count} dir="ltr" onChange={(v) => set("warningRules")(value.warningRules.map((x, j) => (j === i ? { ...x, count: Number(v) } : x)))} />
-            <Input type="number" label={t("erp.hr.deductPercent")} value={r.percent} dir="ltr" onChange={(v) => set("warningRules")(value.warningRules.map((x, j) => (j === i ? { ...x, percent: Number(v) } : x)))} />
-            <button type="button" onClick={() => set("warningRules")(value.warningRules.filter((_, j) => j !== i))} className="mb-2.5 text-red-400" aria-label={t("common.delete")}>
-              <Trash2 size={15} />
-            </button>
-          </div>
-        ))}
-        <Button variant="ghost" onClick={() => set("warningRules")([...value.warningRules, { count: 6, percent: 20 }])}>
-          <Plus size={16} /> {t("common.add")}
-        </Button>
-      </div>
-      {/* CEO request #65: how the salary is calculated — every choice is the CEO's. */}
-      <div className="space-y-3 border-t border-white/10 pt-4">
-        <p className="text-sm font-medium text-white/70">{t("erp.hr.pay65.warningBase")}</p>
-        <div className="flex flex-wrap gap-2">
-          {["base", "earned"].map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => set("warningBase")(k)}
-              className={`rounded-xl border px-3 py-2 text-sm ${(value.warningBase || "base") === k ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-white/60"}`}
-            >
-              {t(`erp.hr.pay65.base_${k}`)}
-            </button>
-          ))}
-        </div>
-        <Toggle checked={Boolean(value.waiveWarningsIfHoursMet)} onChange={set("waiveWarningsIfHoursMet")} label={t("erp.hr.pay65.waive")} />
-        {value.waiveWarningsIfHoursMet && (
-          <Toggle checked={value.waiveNeedsNoAbsence !== false} onChange={set("waiveNeedsNoAbsence")} label={t("erp.hr.pay65.waiveNoAbsence")} />
-        )}
-        <p className="text-xs text-white/60">{t("erp.hr.pay65.waiveHint")}</p>
-      </div>
+      {/* CEO, 22 Dec 2026: pay is earned hour by hour and warnings never deduct, so the
+          old warning % rules, "deduct missing hours" and the #65 warning base / waiver
+          are gone from here (the values stay in the settings, unused). */}
+      <p className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2.5 text-sm text-white/75">{t("erp.hr.earn.rulesNote")}</p>
       <div className="space-y-3 border-t border-white/10 pt-4">
         <p className="text-sm font-medium text-white/70">{t("erp.hr.pay65.paidDays")}</p>
         {[

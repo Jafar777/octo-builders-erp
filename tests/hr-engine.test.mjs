@@ -44,11 +44,13 @@ ok("summary counts (single late punch on the 5th also late)", summary.lateCount 
 
 const pay = computePayroll({ salary: { amount: 500, currency: "USD" }, summary, settings, kpiBonus: 30 });
 ok("hourly rate = 500 / 200", pay.hourlyRate === 2.5);
-ok("4 warnings → 5% (Excel rule)", pay.warningPercent === 5 && pay.warningDeduction === 25);
-ok("absent days cost exactly their hours: 2 days × 8h × 2.5 = 40", pay.absentDays === 2 && pay.absenceDeduction === 40, JSON.stringify(pay));
-ok("net = base − absences − missing hours − warnings + overtime + bonus", Math.abs(pay.net - (500 - pay.absenceDeduction - pay.hoursDeduction - pay.warningDeduction + pay.overtimePay + 50)) < 0.02, JSON.stringify(pay));
+// Earned hour by hour (CEO, 22 Dec 2026): from 0, counted hours × the month's rate.
+ok("4 warnings are shown but take nothing off", pay.warnings === 4 && pay.warningDeduction === 0 && pay.warningPercent === 0);
+ok("absent days earn nothing (and cost nothing extra)", pay.absentDays === 2 && pay.absenceDeduction === 0 && pay.earnedHours <= summary.overallToDate, JSON.stringify(pay));
+ok("net = hours earned × rate + overtime + bonus", Math.abs(pay.net - (pay.earnedHours * 2.5 + pay.overtimePay + 50)) < 0.02 && Math.abs(pay.earnedPay - pay.earnedHours * 2.5) < 0.02, JSON.stringify(pay));
 const pay5 = computePayroll({ salary: { amount: 500 }, summary: { ...summary, warnings: 5 }, settings });
-ok("5 warnings → 15% deduction (Excel rule)", pay5.warningPercent === 15 && pay5.warningDeduction === 75);
+const pay0 = computePayroll({ salary: { amount: 500 }, summary: { ...summary, warnings: 0 }, settings });
+ok("5 warnings or none: the same pay", pay5.net === pay0.net && pay5.warningDeduction === 0);
 
 // KPI bands = Excel
 const ind = Object.fromEntries(DEFAULT_KPI.indicators.map((i) => [i.key, i]));
@@ -98,20 +100,19 @@ ok("ranks + bonus 50/30 split", kpi.results[0].rank === 1 && kpi.results[0].bonu
   // Payroll: 4 warnings, 5% rule (as Excel), 200 h required, 190 h worked, no absence.
   const sum = { requiredHours: 200, requiredToDate: 200, overallHours: 190, overallToDate: 190, creditedHours: 190, unpaidHours: 0, unpaidDays: 0, absentDays: 0, warnings: 4, manualBonus: 0 };
   const base = computePayroll({ salary: { amount: 500 }, summary: sum, settings, closed: true });
-  ok("#65 default: % of base", base.warningDeduction === 25 && base.warningBase === "base", JSON.stringify(base));
-  const earned = computePayroll({ salary: { amount: 500 }, summary: sum, settings: hrX({ warningBase: "earned" }), closed: true });
-  ok("#65 earned: 5% of (500 − 25 missing) = 23.75", earned.warningDeduction === 23.75 && earned.net === 451.25, JSON.stringify(earned));
-  const short = computePayroll({ salary: { amount: 500 }, summary: sum, settings: hrX({ waiveWarningsIfHoursMet: true }), closed: true });
-  ok("#65 waiver doesn't apply when hours are short", short.warningDeduction === 25 && !short.warningsWaived);
+  ok("closed 190h of 200h: earns 190 × 2.5 = 475, warnings take nothing", base.net === 475 && base.earnedHours === 190 && base.warningDeduction === 0 && base.warnings === 4, JSON.stringify(base));
   const met = { ...sum, overallHours: 205, overallToDate: 205 };
-  const w = computePayroll({ salary: { amount: 500 }, summary: met, settings: hrX({ waiveWarningsIfHoursMet: true }), closed: true });
-  ok("#65 hours met: full salary, warnings waived", w.warningDeduction === 0 && w.warningsWaived && w.waivedPercent === 5 && w.warnings === 4, JSON.stringify(w));
-  const off = computePayroll({ salary: { amount: 500 }, summary: met, settings, closed: true });
-  ok("#65 waiver off by default", off.warningDeduction === 25 && !off.warningsWaived);
-  const abs = { ...met, absentDays: 1, unpaidDays: 1, unpaidHours: 8 };
-  const a1 = computePayroll({ salary: { amount: 500 }, summary: abs, settings: hrX({ waiveWarningsIfHoursMet: true }), closed: true });
-  ok("#65 unjustified absence blocks the waiver by default", a1.warningDeduction === 25 && !a1.warningsWaived);
-  const a2 = computePayroll({ salary: { amount: 500 }, summary: abs, settings: hrX({ waiveWarningsIfHoursMet: true, waiveNeedsNoAbsence: false }), closed: true });
-  ok("#65 …unless the CEO allows it", a2.warningDeduction === 0 && a2.warningsWaived);
+  const w = computePayroll({ salary: { amount: 500 }, summary: met, settings, closed: true });
+  ok("205h of 200h: full 500 + 5h overtime × 2.5 × 1.5", w.earnedHours === 200 && w.overtimeHours === 5 && w.net === 518.75, JSON.stringify(w));
+  const abs = { ...sum, overallHours: 192, overallToDate: 192, absentDays: 1, unpaidDays: 1, unpaidHours: 8 };
+  const a1 = computePayroll({ salary: { amount: 500 }, summary: abs, settings, closed: true });
+  ok("one unpaid day, every other hour worked: 192h × 2.5 = 480", a1.net === 480 && a1.earnedHours === 192, JSON.stringify(a1));
+  const fresh = computePayroll({ salary: { amount: 500 }, summary: { ...sum, requiredToDate: 0, overallToDate: 0 }, settings });
+  ok("the month starts at 0", fresh.net === 0 && fresh.fullMonthPay === 500, JSON.stringify(fresh));
+  const joined = computePayroll({ salary: { amount: 500 }, summary: { ...sum, monthHours: 200, requiredHours: 100, requiredToDate: 100, overallHours: 100, overallToDate: 100 }, settings, closed: true });
+  ok("joined mid-month: rate from the whole month, half the hours = half the salary", joined.hourlyRate === 2.5 && joined.net === 250, JSON.stringify(joined));
+  const long = computePayroll({ salary: { amount: 1000 }, summary: { ...sum, monthHours: 209, requiredHours: 209 }, settings, closed: true });
+  const shortM = computePayroll({ salary: { amount: 1000 }, summary: { ...sum, monthHours: 176, requiredHours: 176 }, settings, closed: true });
+  ok("a long month has a lower rate than a short one", long.hourlyRate < shortM.hourlyRate && Math.abs(long.hourlyRate - 1000 / 209) < 1e-3, `${long.hourlyRate} ${shortM.hourlyRate}`);
 }
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");

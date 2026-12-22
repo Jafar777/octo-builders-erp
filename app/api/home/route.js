@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, hasPermission } from "@/lib/currentUser";
 import { forbidden } from "@/lib/apiUtils";
-import { localParts } from "@/lib/attendance";
+import { computePayroll, localParts } from "@/lib/attendance";
 import { loadFinance } from "@/lib/finance";
-import { attendanceForMonth, hrStaff, tasksForMonth, todayIn, withActualHours } from "@/lib/hr";
+import { attendanceForMonth, hrStaff, salaryFor, tasksForMonth, todayIn, withActualHours } from "@/lib/hr";
+import { salaryUnlocked } from "@/lib/salaryLock";
 import { serializeNotification } from "@/lib/notify";
 import { lateTaskCount, projectRisk, rejectionCount } from "@/lib/projectHealth";
 import { buildCells } from "@/lib/projects";
@@ -79,6 +80,19 @@ export async function GET() {
       // requiredMonth: the whole month's required hours (CEO change request #43: "hours
       // worked since the start of the month out of the month's required hours").
       if (s) out.myMonth = { worked: s.workedHours, actual: s.actualHours, required: s.requiredToDate, requiredMonth: s.requiredHours, efficiency: s.efficiency, warnings: s.warnings, late: s.lateCount, overtime: s.overtimeHours, exempt: Boolean(me.attendanceExempt) };
+      // What the month's hours have earned so far (CEO, 22 Dec 2026: the month starts at
+      // 0 and every hour adds the month's rate). Behind the salary code like the payslip;
+      // fixed salaries (attendance-exempt) aren't paid by the hour.
+      if (s && !me.attendanceExempt) {
+        const salary = (await salaryFor([me.id], month))[me.id];
+        if (salary) {
+          if (!(await salaryUnlocked(user))) out.myMonth.pay = { locked: true };
+          else {
+            const p = computePayroll({ salary, summary: s, settings });
+            out.myMonth.pay = { currency: p.currency, earned: p.net, hourlyRate: p.hourlyRate, fullMonth: p.fullMonthPay, earnedHours: p.earnedHours };
+          }
+        }
+      }
     })()
   );
   jobs.push(
