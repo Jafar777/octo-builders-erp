@@ -95,6 +95,11 @@ export async function GET(request, { params }) {
       review: access,
       canReview: Boolean(access),
       canManage: canManageTask(user, task),
+      // New hours (also once started): the CEO / GM, or the employee's department manager.
+      canSetHours:
+        ["todo", "in_progress", "on_hold", "help"].includes(task.status) &&
+        task.kind !== "meeting" &&
+        (canRouteStages(user) || (task.assignee.toString() !== user.id && (await managesAssignee(user, task)))),
       // A client change after approval, and a manager's request waiting for the CEO.
       canChange: task.status === "approved" && (await canAskChange(user, task)),
       pendingChange: task.status === "approved" ? await pendingChangeCode(task) : null,

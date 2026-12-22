@@ -7,7 +7,7 @@ import { canRouteStages, checkStageHandoffs, isStageLocked } from "@/lib/project
 import WorkProject from "@/models/WorkProject";
 import PurchaseRequest from "@/models/PurchaseRequest";
 import { scaledDue } from "@/lib/projectScale";
-import { replanPaused, setHoursLeft, trackDelays } from "@/lib/projectDelay";
+import { replanPaused, setHoursLeft, setTaskHours, trackDelays } from "@/lib/projectDelay";
 import { workMsBetween, addWorkHours, cancelNeedsApproval, holdsTime, isRedo, nextWorkMoment } from "@/lib/gantt";
 import { cancelTask, rejectCancel, requestCancel, restoreTask } from "@/lib/taskCancel";
 import { reviewTask, startReview } from "@/lib/taskReview";
@@ -45,9 +45,12 @@ const ASSIGNEE_ACTIONS = ["start", "undo_start", "pause", "resume", "help", "sub
 //                                                (or the CEO); it keeps running until approved
 //   undo_start                                 → a start pressed by mistake (any time, CEO #68):
 //                                                back to its plan; the hours worked stay counted
-//   cancel  { reason }                         → project work: the GM / CEO cancel it, anyone
-//                                                else asks them; own meetings / personal tasks
-//                                                are cancelled straight away
+//   cancel  { reason }                         → the employee cancels their own task straight
+//                                                away (project work: with a reason, their
+//                                                manager is told); the GM / CEO too; a
+//                                                department manager asks the GM / CEO
+//   set_hours { hours }                        → the CEO / GM or the employee's department
+//                                                manager change the task's hours (also started)
 //   cancel_decision { decision: approve|reject, note }   (GM / CEO)
 //   restore                                    → a cancelled task comes back (GM / CEO)
 //   help    { helperId, note, hours }          → creates a help task for the colleague,
@@ -91,6 +94,7 @@ async function act(user, id, body) {
   if (action === "review") return review(user, task, body, now);
   // (A change from the client after approval: app/api/tasks/[id]/client-change.)
   if (["cancel", "cancel_decision", "restore"].includes(action)) return cancelling(user, task, body, isAssignee);
+  if (action === "set_hours") return settingHours(user, task, body, isAssignee);
 
   if (!ASSIGNEE_ACTIONS.includes(action)) return fail("invalid_action");
   // A department manager may start (or resume) the work of their department's employees.
@@ -316,8 +320,9 @@ async function act(user, id, body) {
   return NextResponse.json({ task: enriched });
 }
 
-// Cancelling (see lib/taskCancel). The GM / CEO cancel, decide on requests and restore;
-// for project work everyone else asks them, with a reason.
+// Cancelling (see lib/taskCancel). The employee cancels their own work without asking
+// (project work with a reason); the GM / CEO cancel, decide on requests and restore;
+// anyone else asks them, with a reason.
 async function cancelling(user, task, body, isAssignee) {
   const planner = canRouteStages(user);
   const reason = String(body.reason || body.note || "").trim().slice(0, 1000);
@@ -335,9 +340,36 @@ async function cancelling(user, task, body, isAssignee) {
     if (!isAssignee && !planner && !canManageTask(user, task)) return forbidden();
     const needsApproval = cancelNeedsApproval(task);
     if (needsApproval && !reason && !(planner && task.cancelRequest?.status === "pending")) return fail("cancel_reason_required");
-    error = planner || !needsApproval ? await cancelTask(task, user, reason) : await requestCancel(task, user, reason);
+    error = planner || isAssignee || !needsApproval ? await cancelTask(task, user, reason) : await requestCancel(task, user, reason);
   }
   if (error) return fail(error, 409);
+  return NextResponse.json({ task: await enrichTask(task) });
+}
+
+// New hours for the task: the CEO / GM, or the department manager of its employee (not
+// for their own task). Any time until it's handed in.
+async function settingHours(user, task, body, isAssignee) {
+  const planner = canRouteStages(user);
+  if (!planner && (isAssignee || !(await managesAssignee(user, task)))) return forbidden();
+  if (!["todo", "in_progress", "on_hold", "help"].includes(task.status) || task.kind === "meeting") return fail("invalid_transition", 409);
+  const hours = Math.round(Number(body.hours) * 2) / 2;
+  if (!(hours >= 0.5 && hours <= 200)) return fail("invalid_task_hours");
+  const from = task.maxHours || task.estimatedHours || 0;
+  if (hours === from) return NextResponse.json({ task: await enrichTask(task) });
+  await setTaskHours(task, hours, user);
+  await logActivity(task._id, user, "hours_set", "", { from, to: hours });
+  if (!isAssignee) {
+    const enriched = await enrichTask(task);
+    await notify({
+      type: "task.hours_changed",
+      recipients: [task.assignee.toString()],
+      actor: user,
+      params: { actor: user.name || user.email, number: task.number, title: taskTitle(enriched), from, to: hours },
+      link: `/dashboard/tasks?task=${task._id}`,
+      entityType: "task",
+      entityId: task._id,
+    });
+  }
   return NextResponse.json({ task: await enrichTask(task) });
 }
 

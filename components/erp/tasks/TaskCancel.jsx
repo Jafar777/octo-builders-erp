@@ -13,7 +13,8 @@ import { useConfirm } from "@/components/erp/ui/Feedback";
 const ACTIVE = ["todo", "in_progress", "on_hold", "help"];
 
 // Cancelling a task (see lib/taskCancel): "Undo start" for a start pressed by mistake,
-// cancelling (project work: the employee asks with a reason, the GM / CEO decide), the
+// cancelling (project work: the employee cancels their own with a reason, a department
+// manager asks with a reason and the GM / CEO decide), the
 // pending request with its decision, and "Restore" once cancelled.
 // `who` = { isAssignee, canManage, canPlan }.
 export default function TaskCancel({ task, who, onDone }) {
@@ -26,7 +27,9 @@ export default function TaskCancel({ task, who, onDone }) {
   const [error, setError] = useState("");
   const req = task.cancelRequest;
   const pending = req?.status === "pending";
-  const needsApproval = cancelNeedsApproval(task);
+  const needsReason = cancelNeedsApproval(task);
+  // The employee cancels their own work straight away, like the GM / CEO.
+  const direct = who.canPlan || who.isAssignee;
 
   async function act(action, extra = {}) {
     setBusy(true);
@@ -122,17 +125,17 @@ export default function TaskCancel({ task, who, onDone }) {
               <Button
                 variant="danger"
                 disabled={busy}
-                onClick={async () => (needsApproval ? setOpen(true) : (await confirm({ text: t("erp.tasks.confirmCancel"), danger: true })) && act("cancel"))}
+                onClick={async () => (needsReason ? setOpen(true) : (await confirm({ text: t("erp.tasks.confirmCancel"), danger: true })) && act("cancel"))}
               >
-                <Ban size={15} /> {t(needsApproval && !who.canPlan ? "erp.tasks.requestCancel" : "erp.tasks.cancelTask")}
+                <Ban size={15} /> {t(needsReason && !direct ? "erp.tasks.requestCancel" : "erp.tasks.cancelTask")}
               </Button>
             ) : (
               <div className="space-y-2 rounded-2xl border border-red-500/30 bg-red-500/[0.06] p-4">
-                <p className="text-xs text-red-100/80">{t(who.canPlan ? "erp.tasks.cancelReasonGm" : "erp.tasks.cancelReasonHint")}</p>
+                <p className="text-xs text-red-100/80">{t(who.canPlan ? "erp.tasks.cancelReasonGm" : direct ? "erp.tasks.cancelReasonSelf" : "erp.tasks.cancelReasonHint")}</p>
                 {reasonBox}
                 <div className="flex flex-wrap gap-2">
                   <Button variant="danger" onClick={() => act("cancel", { reason: text })} disabled={busy || !text.trim()}>
-                    {t(who.canPlan ? "erp.tasks.cancelTask" : "erp.tasks.sendCancelRequest")}
+                    {t(direct ? "erp.tasks.cancelTask" : "erp.tasks.sendCancelRequest")}
                   </Button>
                   <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
                     {t("common.cancel")}

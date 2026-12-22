@@ -47,6 +47,46 @@ function Detail({ label, children }) {
   );
 }
 
+// The CEO / GM or the employee's department manager change the task's hours, also once
+// it's started (the employee picked them when starting). The due time follows.
+function HoursEditor({ task, onDone }) {
+  const { t } = useLanguage();
+  const current = task.maxHours || task.estimatedHours || "";
+  const [hours, setHours] = useState(String(current));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const value = Number(hours);
+  const valid = value >= 0.5 && value <= 200 && Math.round(value * 2) === value * 2;
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/tasks/${task.id}/action`, { method: "POST", body: { action: "set_hours", hours: value } });
+      onDone();
+    } catch (err) {
+      setError(errorText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <p className="text-xs text-white/60">{t(task.startedAt ? "erp.tasks.setHoursHintStarted" : "erp.tasks.setHoursHint")}</p>
+      <div className="flex items-end gap-2">
+        <div className="w-32">
+          <Input type="number" min="0.5" max="200" step="0.5" dir="ltr" label={t("erp.tasks.setHours")} value={hours} onChange={setHours} />
+        </div>
+        <Button variant="ghost" onClick={save} disabled={busy || !valid || value === Number(current)}>
+          {t("erp.tasks.setHoursSave")}
+        </Button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
 function ReviewForm({ task, lookups, access, onDone }) {
   const { user } = useAuth();
   // The redo gets the same hours and is scheduled automatically; only the GM / CEO pick a date.
@@ -760,6 +800,17 @@ export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpen
                 </div>
               )}
             </div>
+          )}
+
+          {p.canSetHours && (
+            <HoursEditor
+              key={`${task.id}-${task.maxHours || task.estimatedHours}`}
+              task={task}
+              onDone={() => {
+                load();
+                onChanged?.();
+              }}
+            />
           )}
 
           {/* Undo a mistaken start; cancel (or ask the GM / CEO to); decide; restore. */}
