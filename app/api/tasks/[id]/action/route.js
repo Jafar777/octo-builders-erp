@@ -13,6 +13,7 @@ import { cancelTask, rejectCancel, restoreTask } from "@/lib/taskCancel";
 import { reviewTask, startReview } from "@/lib/taskReview";
 import { claimed, hybridSettings, pauseNeedsApproval, pauseRunning, requestPause } from "@/lib/hybridServer";
 import { closeItemsForTask } from "@/lib/officeServer";
+import { applyPauseCredit } from "@/lib/pauseCredit";
 import {
   applyTransition,
   canManageTask,
@@ -200,6 +201,13 @@ async function act(user, id, body) {
   // Held for a client change: the time it waited isn't the employee's.
   const heldSince = action === "resume" && task.waitsForChange?.length && task.promisedAt ? task.pausedAt : null;
   const madeByStart = action === "undo_start" && task.origin === "self" && !task.startUndo?.plannedStart;
+  // Paused while working on other tasks: that time isn't delay (CEO, 22 Dec 2026). The due
+  // time and the promise move later by it; time paused doing nothing still counts.
+  // (Held for a client change already moves the promise by the whole wait.)
+  const pauseCredit =
+    ["resume", "submit"].includes(action) && !heldSince && task.kind !== "meeting"
+      ? await applyPauseCredit(task, now, await personCalendar(task.assignee, await getWorkCalendar()))
+      : null;
   const error = applyTransition(task, action, now);
   if (error) return fail(error, 409);
   if (heldSince) {
@@ -231,6 +239,7 @@ async function act(user, id, body) {
   // Back to its plan: other work it pushed may sit there now, and paused work moves up.
   // Work they started themselves by mistake was never planned: it goes away.
   // Paused straight away: a pause request still waiting for this task is no longer needed.
+  if (pauseCredit) await logActivity(task._id, null, "pause_credit", "", pauseCredit);
   if (action === "pause") await WorkRequest.updateMany({ task: task._id, kind: "pause", status: "pending" }, { $set: { status: "cancelled", decidedAt: now } });
   if (action === "undo_start" && madeByStart) await cancelTask(task, user, "");
   if (action === "undo_start") {

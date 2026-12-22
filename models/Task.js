@@ -55,6 +55,9 @@ const TaskSchema = new mongoose.Schema(
     // The delivery date it's judged by: unlike dueAt it only moves for reasons outside the
     // employee's control (promiseMoves in lib/hybrid.js).
     promisedAt: { type: Date, default: null },
+    // Working time spent on other tasks while this one was paused: its due time and
+    // promise moved later by it (lib/pauseCredit.js).
+    pauseCreditMs: { type: Number, default: 0 },
     // The clock was stopped at the end of the working day; the last day it slid by itself.
     autoPausedAt: { type: Date, default: null },
     slidOn: { type: String, default: "" },

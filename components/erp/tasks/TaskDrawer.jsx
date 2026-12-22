@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { COMPANY_TASKS_CHANNEL, useRealtimeEvent } from "@/context/RealtimeContext";
 import { api, errorText } from "@/lib/clientApi";
 import { formatDate, formatDateTime } from "@/lib/formatTime";
+import { hm } from "@/components/erp/hr/hrUi";
 import Modal from "@/components/erp/ui/Modal";
 import Avatar from "@/components/erp/ui/Avatar";
 import { Button, ErrorText, Input, Label, Select, Toggle } from "@/components/erp/ui/fields";
@@ -1006,6 +1007,9 @@ export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpen
                       <span className="text-white/55">{t(`erp.tasks.event.${a.type}`)}</span>
                     </p>
                     {a.text && <p className="whitespace-pre-wrap text-white/70">{a.text}</p>}
+                    {a.type === "pause_credit" && a.data?.to && (
+                      <p className="text-xs text-white/60">{t("erp.tasks.pauseCreditText", { h: hm(a.data.hours || 0), to: formatDateTime(a.data.to, lang) })}</p>
+                    )}
                     {a.data?.attachments?.length > 0 && (
                       <div className="mt-1">
                         <MediaList items={a.data.attachments} />
