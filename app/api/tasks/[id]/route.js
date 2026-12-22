@@ -2,7 +2,7 @@ import { pauseNeedsApproval } from "@/lib/hybridServer";
 import WorkRequest from "@/models/WorkRequest";
 import { canAskChange, pendingChangeCode } from "@/lib/clientChangeServer";
 import { NextResponse } from "next/server";
-import { reviewAccess } from "@/lib/taskReview";
+import { editableReviews, reviewAccess } from "@/lib/taskReview";
 import { requireStaff } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils";
 import { notify } from "@/lib/notify";
@@ -95,6 +95,8 @@ export async function GET(request, { params }) {
       review: access,
       canReview: Boolean(access),
       canManage: canManageTask(user, task),
+      // Reviews this viewer may still change (their `at`; lib/taskReview editableReviews).
+      editReviews: involved ? await editableReviews(user, task) : [],
       // New hours (also once started): the CEO / GM, or the employee's department manager.
       canSetHours:
         ["todo", "in_progress", "on_hold", "help"].includes(task.status) &&

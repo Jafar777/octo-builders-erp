@@ -150,9 +150,9 @@ export default function LiveLocations() {
     markers.current[p.id]?.openTooltip();
   };
 
-  async function toggle(enabled) {
+  async function toggle(change) {
     try {
-      await api("/api/locations", { method: "PUT", body: { enabled } });
+      await api("/api/locations", { method: "PUT", body: change });
       load();
     } catch (err) {
       setError(errorText(t, err));
@@ -167,13 +167,15 @@ export default function LiveLocations() {
       <PageHeader title={t("erp.nav.liveLocations")} subtitle={t("erp.live.subtitle")} />
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        {data && <Toggle checked={data.enabled} onChange={toggle} label={t("erp.live.enabled")} />}
+        {data && <Toggle checked={data.enabled} onChange={(enabled) => toggle({ enabled })} label={t("erp.live.enabled")} />}
+        {data?.enabled && <Toggle checked={data.enforce} onChange={(enforce) => toggle({ enforce })} label={t("erp.live.enforce")} />}
         <Toggle checked={onlyLive} onChange={setOnlyLive} label={t("erp.live.onlyLive")} />
         <span className="text-sm text-white/60">
           {t("erp.live.counts", { live: liveCount, online: onlineCount, total: people.length })}
         </span>
       </div>
       {data && !data.enabled && <Card className="text-sm text-amber-200">{t("erp.live.disabledHint")}</Card>}
+      {data?.enabled && <p className="-mt-2 text-xs text-white/55">{t(data.enforce ? "erp.live.enforceOnHint" : "erp.live.enforceOffHint")}</p>}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         <div className="relative z-0 overflow-hidden rounded-2xl border border-white/10">

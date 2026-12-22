@@ -87,6 +87,131 @@ function HoursEditor({ task, onDone }) {
   );
 }
 
+// Each level's review, with "Edit" while its giver (or the CEO) may still change it:
+// stars, tags, notes, attachments and the reject cause — never the decision.
+function ReviewBoxes({ task, lookups, editable, onDone }) {
+  const { t, lang } = useLanguage();
+  const [editing, setEditing] = useState(null);
+  return task.reviews.map((r, i) => {
+    const at = new Date(r.at).toISOString();
+    if (editing === at)
+      return (
+        <ReviewEdit
+          key={i}
+          task={task}
+          review={r}
+          lookups={lookups}
+          onCancel={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            onDone();
+          }}
+        />
+      );
+    return (
+      <div key={i} className={`rounded-2xl border p-4 text-sm ${r.decision === "approve" ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-red-500/30 bg-red-500/[0.06]"}`}>
+        <p className="flex flex-wrap items-center gap-2 font-semibold">
+          <LevelBadge level={r.level} onBehalf={r.onBehalf} />
+          {t(`erp.reviews.decision.${r.decision}`)} · {r.by?.name} · {formatDateTime(r.at, lang)}
+          {r.editedAt && <span className="text-xs font-normal text-white/50">· {t("erp.tasks.reviewEdited")}</span>}
+          {editable.includes(at) && (
+            <button type="button" onClick={() => setEditing(at)} className="ms-auto text-xs font-normal text-brand-orange hover:underline">
+              {t("erp.tasks.editReview")}
+            </button>
+          )}
+        </p>
+        {r.stars > 0 && <Stars value={r.stars} size={18} className="mt-2" />}
+        {r.ratings.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {r.ratings.map((x) => (
+              <span key={x} className={`rounded-full px-2.5 py-0.5 text-xs ${lookups.tag(x)?.kind === "error" ? "bg-red-500/20 text-red-200" : "bg-emerald-500/20 text-emerald-200"}`}>
+                {lookups.tag(x)?.name?.[lang] || x}
+              </span>
+            ))}
+          </div>
+        )}
+        {r.notes && <p className="mt-2 whitespace-pre-wrap text-white/80">{r.notes}</p>}
+        {r.attachments?.length > 0 && (
+          <div className="mt-2">
+            <MediaList items={r.attachments} />
+          </div>
+        )}
+        {r.rejectCause && <p className="mt-1 text-xs text-white/50">{t(`erp.tasks.cause.${r.rejectCause}`)}</p>}
+      </div>
+    );
+  });
+}
+
+function ReviewEdit({ task, review, lookups, onCancel, onDone }) {
+  const { t, lang } = useLanguage();
+  const { user } = useAuth();
+  const approve = review.decision === "approve";
+  const forCustomer = review.level === "customer";
+  const [stars, setStars] = useState(review.stars || 0);
+  const [ratings, setRatings] = useState(review.ratings || []);
+  const [notes, setNotes] = useState(review.notes || "");
+  const [attachments, setAttachments] = useState(review.attachments || []);
+  const [cause, setCause] = useState(review.rejectCause || "employee");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const toggle = (key) => setRatings((r) => (r.includes(key) ? r.filter((x) => x !== key) : [...r, key]));
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/reviews/${task.id}`, {
+        method: "PATCH",
+        body: { at: review.at, stars, ratings, notes, attachments, ...(!approve && !forCustomer ? { rejectCause: cause } : {}) },
+      });
+      onDone();
+    } catch (err) {
+      setError(errorText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-brand-orange/30 bg-brand-orange/[0.06] p-3">
+      <p className="text-xs text-white/60">{t("erp.tasks.editReviewHint")}</p>
+      {approve && <Stars value={stars} onChange={setStars} size={24} />}
+      {!(forCustomer && !review.onBehalf) && (
+        <div className="flex flex-wrap gap-1.5">
+          {lookups.settings.ratingTags
+            .filter((r) => (r.kind === "error") !== approve)
+            .map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                onClick={() => toggle(r.key)}
+                className={`rounded-full border px-3 py-1 text-xs ${
+                  ratings.includes(r.key) ? (approve ? "border-emerald-400 bg-emerald-500/20 text-emerald-200" : "border-red-400 bg-red-500/20 text-red-200") : "border-white/10 text-white/60 hover:text-white"
+                }`}
+              >
+                {r.name?.[lang]}
+              </button>
+            ))}
+        </div>
+      )}
+      <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-white/30" />
+      {user?.isStaff && <MediaPicker value={attachments} onChange={setAttachments} />}
+      {!approve && !forCustomer && (
+        <Select label={t("erp.tasks.rejectCause")} value={cause} onChange={setCause} options={["employee", "management", "project"].map((c) => ({ value: c, label: t(`erp.tasks.cause.${c}`) }))} />
+      )}
+      <div className="flex gap-2">
+        <Button onClick={save} disabled={busy || (approve && !stars)}>
+          {t("common.save")}
+        </Button>
+        <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
 function ReviewForm({ task, lookups, access, onDone }) {
   const { user } = useAuth();
   // The redo gets the same hours and is scheduled automatically; only the GM / CEO pick a date.
@@ -621,28 +746,18 @@ export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpen
           {/* Who reviews it, in order, and where it stands (lib/reviewFlow). */}
           {["task", "revision", "help"].includes(task.kind) && <ReviewChain task={task} />}
 
-          {/* Each level's review */}
-          {task.reviews?.length > 0 &&
-            task.reviews.map((r, i) => (
-              <div key={i} className={`rounded-2xl border p-4 text-sm ${r.decision === "approve" ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-red-500/30 bg-red-500/[0.06]"}`}>
-                <p className="flex flex-wrap items-center gap-2 font-semibold">
-                  <LevelBadge level={r.level} onBehalf={r.onBehalf} />
-                  {t(`erp.reviews.decision.${r.decision}`)} · {r.by?.name} · {formatDateTime(r.at, lang)}
-                </p>
-                {r.stars > 0 && <Stars value={r.stars} size={18} className="mt-2" />}
-                {r.ratings.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {r.ratings.map((x) => (
-                      <span key={x} className={`rounded-full px-2.5 py-0.5 text-xs ${lookups.tag(x)?.kind === "error" ? "bg-red-500/20 text-red-200" : "bg-emerald-500/20 text-emerald-200"}`}>
-                        {lookups.tag(x)?.name?.[lang] || x}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {r.notes && <p className="mt-2 whitespace-pre-wrap text-white/80">{r.notes}</p>}
-                {r.rejectCause && <p className="mt-1 text-xs text-white/50">{t(`erp.tasks.cause.${r.rejectCause}`)}</p>}
-              </div>
-            ))}
+          {/* Each level's review (editable by its giver, or the CEO, while the month is open) */}
+          {task.reviews?.length > 0 && (
+            <ReviewBoxes
+              task={task}
+              lookups={lookups}
+              editable={p.editReviews || []}
+              onDone={() => {
+                load();
+                onChanged?.();
+              }}
+            />
+          )}
 
           {/* Review result (tasks reviewed before review levels) */}
           {task.reviewedAt && !task.reviews?.length && (

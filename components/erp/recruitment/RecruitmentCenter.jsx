@@ -206,6 +206,7 @@ function CandidateForm({ candidate, openingId, lookups, onDone }) {
   });
   const [note, setNote] = useState("");
   const [interview, setInterview] = useState({ date: "", note: "", rating: 0 });
+  const [editingInterview, setEditingInterview] = useState(null);
   const [hiring, setHiring] = useState(false);
   const [hire, setHire] = useState({ startDate: "", onboarding: [] });
   const [error, setError] = useState("");
@@ -255,12 +256,30 @@ function CandidateForm({ candidate, openingId, lookups, onDone }) {
         <>
           <div className="space-y-2">
             <p className="text-sm font-medium text-white/70">{t("erp.recruitment.interviews")}</p>
-            {candidate.interviews.map((i, k) => (
-              <p key={k} className="rounded-xl bg-white/5 px-3 py-2 text-sm">
-                {i.date} · {i.with.join(", ")} {i.rating ? `· ${"★".repeat(i.rating)}` : ""}
-                {i.note && <span className="block text-xs text-white/55">{i.note}</span>}
-              </p>
-            ))}
+            {candidate.interviews.map((i, k) =>
+              editingInterview?.index === k ? (
+                <div key={k} className="grid gap-2 rounded-xl bg-white/5 p-2 sm:grid-cols-[minmax(0,1fr)_110px_auto_auto]">
+                  <Input value={editingInterview.note} onChange={(v) => setEditingInterview((x) => ({ ...x, note: v }))} placeholder={t("erp.recruitment.interviewNote")} />
+                  <Select value={String(editingInterview.rating)} onChange={(v) => setEditingInterview((x) => ({ ...x, rating: Number(v) }))} options={[0, 1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: n ? "★".repeat(n) : "—" }))} />
+                  <Button variant="ghost" onClick={() => save({ interviewEdit: editingInterview })}>
+                    {t("common.save")}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setEditingInterview(null)}>
+                    {t("common.cancel")}
+                  </Button>
+                </div>
+              ) : (
+                <p key={k} className="flex items-start gap-2 rounded-xl bg-white/5 px-3 py-2 text-sm">
+                  <span className="flex-1">
+                    {i.date} · {i.with.join(", ")} {i.rating ? `· ${"★".repeat(i.rating)}` : ""}
+                    {i.note && <span className="block text-xs text-white/55">{i.note}</span>}
+                  </span>
+                  <button type="button" onClick={() => setEditingInterview({ index: k, rating: i.rating || 0, note: i.note || "" })} className="text-xs text-brand-orange hover:underline">
+                    {t("common.edit")}
+                  </button>
+                </p>
+              )
+            )}
             {!hired && (
               <div className="grid gap-2 sm:grid-cols-[150px_minmax(0,1fr)_110px_auto]">
                 <Input type="date" value={interview.date} onChange={(v) => setInterview((x) => ({ ...x, date: v }))} aria-label={t("erp.recruitment.interviewDate")} />

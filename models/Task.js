@@ -162,6 +162,9 @@ const TaskSchema = new mongoose.Schema(
           onBehalf: { type: Boolean, default: false },
           // The department manager's "accept if the CEO accepts".
           escalated: { type: Boolean, default: false },
+          // Changed after it was given (the details only: the decision stays).
+          editedAt: { type: Date, default: null },
+          editedBy: { type: ObjectId, ref: "User", default: null },
           // The GM / CEO's own work, approved when they handed it in (no reviewer above them).
           selfApproved: { type: Boolean, default: false },
         },

@@ -152,6 +152,53 @@ function CustomerTaskRow({ task, onOpen }) {
   );
 }
 
+// A customer changes the stars and notes of a review they gave (not the decision).
+function CustomerReviewEdit({ taskId, review, onDone }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const [stars, setStars] = useState(review.stars || 0);
+  const [notes, setNotes] = useState(review.notes || "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const approve = review.decision === "approve";
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/reviews/${taskId}`, { method: "PATCH", body: { at: review.at, stars, notes } });
+      setOpen(false);
+      onDone();
+    } catch (err) {
+      setError(errorText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-2 text-xs text-brand-orange hover:underline">
+        {t("erp.tasks.editReview")}
+      </button>
+    );
+  return (
+    <div className="mt-3 space-y-2">
+      {approve && <Stars value={stars} onChange={setStars} size={22} />}
+      <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-white/30" />
+      <div className="flex gap-2">
+        <Button onClick={save} disabled={busy || (approve && !stars)}>
+          {t("common.save")}
+        </Button>
+        <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+          {t("common.cancel")}
+        </Button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
 // A customer reviews handed-in work: accept it (with stars) or ask for changes.
 function CustomerReview({ task, onClose, onDone }) {
   const { t, lang } = useLanguage();
@@ -403,6 +450,8 @@ function History({ tab, meId, customer, openId, onOpen, onTabs }) {
                 </div>
               )}
               {review.rejectCause && <p className="mt-1 text-xs text-white/60">{t(`erp.tasks.cause.${review.rejectCause}`)}</p>}
+              {/* Customers change their own stars and notes here (the team: in the task). */}
+              {customer && review.editable && task && <CustomerReviewEdit taskId={task.id} review={review} onDone={load} />}
             </div>
           ))}
           {data.entries.length === 0 && <EmptyState compact text={t("erp.reviews.none")} />}

@@ -9,7 +9,7 @@ import PurchaseRequest from "@/models/PurchaseRequest";
 import { scaledDue } from "@/lib/projectScale";
 import { replanPaused, setHoursLeft, setTaskHours, trackDelays } from "@/lib/projectDelay";
 import { workMsBetween, addWorkHours, cancelNeedsApproval, holdsTime, isRedo, nextWorkMoment } from "@/lib/gantt";
-import { cancelTask, rejectCancel, requestCancel, restoreTask } from "@/lib/taskCancel";
+import { cancelTask, rejectCancel, restoreTask } from "@/lib/taskCancel";
 import { reviewTask, startReview } from "@/lib/taskReview";
 import { claimed, hybridSettings, pauseNeedsApproval, pauseRunning, requestPause } from "@/lib/hybridServer";
 import { closeItemsForTask } from "@/lib/officeServer";
@@ -45,10 +45,10 @@ const ASSIGNEE_ACTIONS = ["start", "undo_start", "pause", "resume", "help", "sub
 //                                                (or the CEO); it keeps running until approved
 //   undo_start                                 → a start pressed by mistake (any time, CEO #68):
 //                                                back to its plan; the hours worked stay counted
-//   cancel  { reason }                         → the employee cancels their own task straight
-//                                                away (project work: with a reason, their
-//                                                manager is told); the GM / CEO too; a
-//                                                department manager asks the GM / CEO
+//   cancel  { reason }                         → straight away: the employee (their manager is
+//                                                told), their department manager (the employee
+//                                                is told) or the GM / CEO; project work needs
+//                                                a reason
 //   set_hours { hours }                        → the CEO / GM or the employee's department
 //                                                manager change the task's hours (also started)
 //   cancel_decision { decision: approve|reject, note }   (GM / CEO)
@@ -320,9 +320,9 @@ async function act(user, id, body) {
   return NextResponse.json({ task: enriched });
 }
 
-// Cancelling (see lib/taskCancel). The employee cancels their own work without asking
-// (project work with a reason); the GM / CEO cancel, decide on requests and restore;
-// anyone else asks them, with a reason.
+// Cancelling (see lib/taskCancel). The employee, the department manager and the GM / CEO
+// cancel without asking (project work with a reason); the GM / CEO decide on requests
+// left from before and restore.
 async function cancelling(user, task, body, isAssignee) {
   const planner = canRouteStages(user);
   const reason = String(body.reason || body.note || "").trim().slice(0, 1000);
@@ -337,10 +337,13 @@ async function cancelling(user, task, body, isAssignee) {
     else if (body.decision === "reject") error = await rejectCancel(task, user, reason);
     else return fail("invalid_request");
   } else {
-    if (!isAssignee && !planner && !canManageTask(user, task)) return forbidden();
-    const needsApproval = cancelNeedsApproval(task);
-    if (needsApproval && !reason && !(planner && task.cancelRequest?.status === "pending")) return fail("cancel_reason_required");
-    error = planner || isAssignee || !needsApproval ? await cancelTask(task, user, reason) : await requestCancel(task, user, reason);
+    const manager = canManageTask(user, task);
+    if (!isAssignee && !planner && !manager) return forbidden();
+    const needsReason = cancelNeedsApproval(task);
+    if (needsReason && !reason && !(planner && task.cancelRequest?.status === "pending")) return fail("cancel_reason_required");
+    // Everyone who may cancel does it straight away (the employee, their department
+    // manager, the GM / CEO); requests only remain from before.
+    error = await cancelTask(task, user, reason);
   }
   if (error) return fail(error, 409);
   return NextResponse.json({ task: await enrichTask(task) });

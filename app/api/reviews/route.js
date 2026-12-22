@@ -3,7 +3,7 @@ import { getCurrentUser, hasPermission } from "@/lib/currentUser";
 import { forbidden, isObjectId } from "@/lib/apiUtils";
 import { NAME_FIELDS, pickName, viewerLang } from "@/lib/personName";
 import { enrichTasks } from "@/lib/tasks";
-import { customerTask, isTopReviewer, queueQuery, reviewerRoles } from "@/lib/taskReview";
+import { customerTask, editableReviews, isTopReviewer, queueQuery, reviewerRoles } from "@/lib/taskReview";
 import Department from "@/models/Department";
 import Task from "@/models/Task";
 import User from "@/models/User";
@@ -88,6 +88,8 @@ export async function GET(request) {
 
   const entries = [];
   for (const t of list) {
+    // The reviews this viewer may still change (the reviewer, or the CEO; month open).
+    const editable = new Set(await editableReviews(user, t));
     for (const r of reviewsOf(t)) {
       if (!keep(r) || !inRange(r.at)) continue;
       entries.push({
@@ -105,6 +107,8 @@ export async function GET(request) {
           attachments: customer ? [] : r.attachments || [],
           rejectCause: r.rejectCause || "",
           onBehalf: Boolean(r.onBehalf),
+          editedAt: r.editedAt || null,
+          editable: Boolean(r.at && editable.has(new Date(r.at).toISOString())),
         },
       });
     }
