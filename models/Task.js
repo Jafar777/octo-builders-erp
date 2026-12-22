@@ -154,6 +154,9 @@ const TaskSchema = new mongoose.Schema(
           stars: { type: Number, min: 0, max: 5, default: 0 },
           ratings: [{ type: String }],
           notes: { type: String, default: "" },
+          // Voice notes, pictures, files and links with the notes (CEO change request #70),
+          // uploaded to the staff-only folder octabuilders/officemedia.
+          attachments: [{ url: { type: String, required: true }, name: { type: String, default: "" }, type: { type: String, default: "file" }, _id: false }],
           rejectCause: { type: String, default: "" },
           // The GM / CEO reviewing in the customer's place.
           onBehalf: { type: Boolean, default: false },

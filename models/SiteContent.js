@@ -20,6 +20,13 @@ const SiteContentSchema = new mongoose.Schema(
       mediaUrl: { type: String, default: "" },
       title: BilingualText,
       subtitle: BilingualText,
+      // Extra media after the main one; the homepage rotates through them.
+      slides: [
+        new mongoose.Schema(
+          { mediaType: { type: String, enum: ["image", "video"], default: "image" }, mediaUrl: String },
+          { _id: false }
+        ),
+      ],
     },
     about: {
       title: BilingualText,

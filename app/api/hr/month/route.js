@@ -52,6 +52,6 @@ export async function GET(request) {
     kpi: canKpi && row.kpi ? { score: row.kpi.score, grade: row.kpi.grade, rank: row.kpi.rank, of: row.kpi.of } : null,
     leave,
     canManage: Boolean(canManage),
-    settings: { weekend: settings.calendar.weekend, workHours: settings.workHours, timezone: settings.hr.timezone },
+    settings: { weekend: settings.calendar.weekend, workHours: settings.workHours, timezone: settings.hr.timezone, warningRules: settings.hr.warningRules || [] },
   });
 }

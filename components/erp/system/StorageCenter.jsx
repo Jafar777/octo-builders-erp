@@ -58,6 +58,40 @@ function Files({ folder, canClean, onChanged }) {
       return n;
     });
 
+  // Archive (#51): a .zip of the picked files is saved on this computer first; only then
+  // are they deleted from the server.
+  async function archive(paths) {
+    const list = data.files.filter((f) => paths.includes(f.path));
+    const size = list.reduce((a, f) => a + f.size, 0);
+    if (!(await confirm({ text: t("erp.system.storage.confirmArchiveFiles", { n: list.length, size: bytes(size, lang) }) }))) return;
+    const usedCount = list.filter((f) => f.used).length;
+    if (usedCount && !(await confirm({ text: t("erp.system.storage.confirmDeleteUsed", { n: usedCount }), danger: true }))) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/system/storage/zip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths }) });
+      if (!res.ok) throw new Error("archive_failed");
+      const blob = await res.blob();
+      if (!blob.size) throw new Error("archive_failed");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `octa-archive-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      const r = await api("/api/system/storage/files", { method: "DELETE", body: { paths }, quiet: true });
+      toast({ text: t("erp.system.storage.archivedFiles", { n: r.deleted }) });
+      setPicked(new Set());
+      load();
+      onChanged();
+    } catch {
+      setError(t("erp.system.storage.archiveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove(paths) {
     const list = data.files.filter((f) => paths.includes(f.path));
     const size = list.reduce((a, f) => a + f.size, 0);
@@ -89,6 +123,9 @@ function Files({ folder, canClean, onChanged }) {
           <>
             <Button variant="ghost" onClick={() => setPicked(new Set(data.files.filter((f) => f.used === false).map((f) => f.path)))}>
               {t("erp.system.storage.selectUnused")}
+            </Button>
+            <Button variant="ghost" disabled={!picked.size || busy} onClick={() => archive([...picked])}>
+              <Archive size={15} /> {t("erp.system.storage.archiveSelected", { n: picked.size })}
             </Button>
             <Button variant="danger" disabled={!picked.size} loading={busy} onClick={() => remove([...picked])}>
               <Trash2 size={15} /> {t("erp.system.storage.deleteSelected", { n: picked.size })}

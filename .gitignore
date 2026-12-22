@@ -48,3 +48,6 @@ next-env.d.ts
 /olddatabase/
 /scripts/legacy/data/
 /scripts/legacy/people.json
+
+# old builds kept for rollback on the server
+/.next.bak*/

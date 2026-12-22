@@ -34,6 +34,7 @@ import { ExternalReviewBox } from "@/components/erp/tasks/ExternalReview";
 import ClientChange from "@/components/erp/tasks/ClientChange";
 import TaskChecklist from "@/components/erp/tasks/TaskChecklist";
 import { useConfirm } from "@/components/erp/ui/Feedback";
+import { MediaList, MediaPicker } from "@/components/erp/office/OfficeMedia";
 
 const TAG_KINDS = ["neutral", "excellent", "contribution", "error"];
 
@@ -63,10 +64,23 @@ function ReviewForm({ task, lookups, access, onDone }) {
   const [ratings, setRatings] = useState([]);
   const [stars, setStars] = useState(0);
   const [notes, setNotes] = useState("");
+  // Voice notes (and pictures, files, links) with the notes — CEO change request #70.
+  const [attachments, setAttachments] = useState([]);
   const [cause, setCause] = useState("employee");
   const [redoHours, setRedoHours] = useState(String(originalHours));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Approve: stars and the good tags. Reject: the mistakes only, no stars.
+  const rejecting = decision === "reject";
+  const kindShown = (kind) => (kind === "error") === rejecting;
+  function choose(d) {
+    setDecision(d);
+    const reject = d === "reject";
+    const keep = new Set(lookups.settings.ratingTags.filter((r) => (r.kind === "error") === reject).map((r) => r.key));
+    setRatings((r) => r.filter((k) => keep.has(k)));
+    if (reject) setStars(0);
+  }
 
   const toggle = (key) => setRatings((r) => (r.includes(key) ? r.filter((x) => x !== key) : [...r, key]));
 
@@ -79,9 +93,10 @@ function ReviewForm({ task, lookups, access, onDone }) {
         body: {
           action: "review",
           decision,
-          stars,
+          stars: rejecting ? 0 : stars,
           ratings,
           notes,
+          attachments,
           rejectCause: cause,
           redoHours: decision === "reject" && pickHours && redoHours !== "" ? Number(redoHours) : null,
         },
@@ -105,7 +120,7 @@ function ReviewForm({ task, lookups, access, onDone }) {
           <button
             key={d}
             type="button"
-            onClick={() => setDecision(d)}
+            onClick={() => choose(d)}
             className={`flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-center text-sm font-semibold leading-tight ${
               decision === d
                 ? d === "approve"
@@ -123,16 +138,18 @@ function ReviewForm({ task, lookups, access, onDone }) {
       </div>
       {decision === "approve_ceo" && <p className="-mt-2 text-xs text-sky-200/80">{t("erp.tasks.approveCeoHint")}</p>}
 
-      <div>
-        <Label>{t("erp.tasks.stars")}</Label>
-        <Stars value={stars} onChange={setStars} size={26} />
-      </div>
+      {!rejecting && (
+        <div>
+          <Label>{t("erp.tasks.stars")}</Label>
+          <Stars value={stars} onChange={setStars} size={26} />
+        </div>
+      )}
 
       {!forCustomer && (
         <div>
-          <Label>{t("erp.tasks.ratings")}</Label>
+          <Label>{t(rejecting ? "erp.tasks.ratingsMistakes" : "erp.tasks.ratings")}</Label>
           <div className="space-y-2">
-            {TAG_KINDS.map((kind) => {
+            {TAG_KINDS.filter(kindShown).map((kind) => {
               const tags = lookups.settings.ratingTags.filter((r) => r.kind === kind);
               if (!tags.length) return null;
               return (
@@ -168,6 +185,11 @@ function ReviewForm({ task, lookups, access, onDone }) {
           onChange={(e) => setNotes(e.target.value)}
           className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-white/30"
         />
+        {user?.isStaff && (
+          <div className="mt-2">
+            <MediaPicker value={attachments} onChange={setAttachments} />
+          </div>
+        )}
       </div>
 
       {decision === "reject" && (
@@ -818,6 +840,11 @@ export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpen
                       <span className="text-white/55">{t(`erp.tasks.event.${a.type}`)}</span>
                     </p>
                     {a.text && <p className="whitespace-pre-wrap text-white/70">{a.text}</p>}
+                    {a.data?.attachments?.length > 0 && (
+                      <div className="mt-1">
+                        <MediaList items={a.data.attachments} />
+                      </div>
+                    )}
                     <p className="text-xs text-white/55">{formatDateTime(a.createdAt, lang)}</p>
                   </div>
                 </div>

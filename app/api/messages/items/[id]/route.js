@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils";
-import { EDIT_WINDOW_MS, MESSAGE_MAX_LENGTH, serializeMessage } from "@/lib/messaging";
+import { MESSAGE_MAX_LENGTH, serializeMessage } from "@/lib/messaging";
 import { conversationChannel, publish } from "@/lib/realtime/server";
 import Message from "@/models/Message";
 
@@ -14,14 +14,13 @@ async function loadOwn(params, user) {
   return { message };
 }
 
-// Edit own message text within the edit window.
+// Edit own message text (any time: messages are kept, CEO request #60).
 export async function PATCH(request, { params }) {
   const user = await requireStaff({ limited: true });
   if (!user) return forbidden();
   const { message, error } = await loadOwn(params, user);
   if (error) return error;
 
-  if (Date.now() - message.createdAt.getTime() > EDIT_WINDOW_MS) return fail("edit_window_passed");
   const text = String((await readJson(request)).text || "").trim().slice(0, MESSAGE_MAX_LENGTH);
   if (!text) return fail("empty_message");
 

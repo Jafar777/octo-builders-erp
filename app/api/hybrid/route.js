@@ -50,7 +50,7 @@ export async function PUT(request) {
     const n = Math.round(Number(v) * 2) / 2;
     if (/^[a-z0-9_]{1,40}$/.test(k) && n >= 0.5 && n <= 200) hours[k] = n;
   }
-  const value = { departments, adjustPct, kpiFrom, endOfDay: b.endOfDay !== false, hours: { ...HYBRID_DEFAULTS.hours, ...hours } };
+  const value = { departments, adjustPct, kpiFrom, endOfDay: b.endOfDay !== false, redoFirst: b.redoFirst === true, hours: { ...HYBRID_DEFAULTS.hours, ...hours } };
   await Setting.findOneAndUpdate({ key: "hybrid" }, { key: "hybrid", value }, { upsert: true });
   await audit(user, "settings.updated", { entityType: "settings", entityId: "hybrid", summary: "hybrid", details: { before, after: value } });
   return NextResponse.json({ settings: value });

@@ -40,7 +40,6 @@ import { EmptyState } from "@/components/erp/ui/DataTools";
 import { ServerPicker, ServerRefList } from "@/components/erp/files/ServerRefs";
 import { useFileServer } from "@/components/erp/files/useFileServer";
 
-const EDIT_WINDOW_MS = 15 * 60 * 1000;
 const TYPING_SEND_EVERY_MS = 3000;
 const TYPING_SHOW_MS = 4000;
 
@@ -604,7 +603,7 @@ export default function ChatPane({
           const day = formatDate(m.createdAt, lang);
           const showDay = !prev || formatDate(prev.createdAt, lang) !== day;
           const reply = m.replyTo ? byId[m.replyTo] : null;
-          const editable = mine && !m.deleted && !review && now - new Date(m.createdAt) < EDIT_WINDOW_MS;
+          const editable = mine && !m.deleted && !review;
 
           return (
             <div key={m.id} id={`msg-${m.id}`} className={`rounded-2xl transition-colors duration-700 ${highlight === m.id ? "bg-brand-orange/15" : ""} ${m.pending ? "opacity-70" : ""}`}>

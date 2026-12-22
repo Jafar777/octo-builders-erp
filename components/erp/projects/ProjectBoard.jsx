@@ -22,6 +22,7 @@ import Modal from "@/components/erp/ui/Modal";
 import { Button, Card, ErrorText, Input, Label, Select, Toggle } from "@/components/erp/ui/fields";
 import TaskRow, { StatusBadge } from "@/components/erp/tasks/TaskRow";
 import TaskForm from "@/components/erp/tasks/TaskForm";
+import StartWork from "@/components/erp/tasks/StartWork";
 import TaskDrawer from "@/components/erp/tasks/TaskDrawer";
 import { useTaskLookups } from "@/components/erp/tasks/useTaskLookups";
 import { revisionLabel, STATUS_STYLE, useNow } from "@/components/erp/tasks/taskUi";
@@ -428,6 +429,11 @@ export default function ProjectBoard({ projectId }) {
   const { user } = useAuth();
   // The CEO plans stages (who does them, cancel / restore).
   const canRoute = canRouteStages(user);
+  // An employee (who doesn't give work to others) starts work in the same "Start work"
+  // window as on the Tasks page, for this project (CEO request #53: one entry window).
+  const plans = canRoute || Boolean(user?.permissions?.includes("tasks.assign"));
+  const [starting, setStarting] = useState(false);
+  const newTask = (preset) => (plans ? setNewTaskFor(preset) : setStarting(true));
   // Managers of the department doing a stage handle its cells too.
   const canManageStage = (stage) =>
     canManage ||
@@ -582,7 +588,7 @@ export default function ProjectBoard({ projectId }) {
       {tab === "tasks" && (
         <div className="space-y-2">
           {project.status === "active" && (
-            <Button className="mb-3" onClick={() => setNewTaskFor({ projectId })}>
+            <Button className="mb-3" onClick={() => newTask({ projectId })}>
               <Plus size={16} /> {t("erp.tasks.new")}
             </Button>
           )}
@@ -639,7 +645,7 @@ export default function ProjectBoard({ projectId }) {
             onNewTask={() => {
               // The stage's usual employee and hours come pre-filled (CEO change request #25).
               const st = project.stages.find((x) => x.key === cell.stage);
-              setNewTaskFor({ projectId, stage: cell.stage, ...(cell.item ? { itemId: cell.item } : {}), ...(st?.assignee ? { assigneeId: st.assignee } : {}), ...(st?.hours ? { hours: st.hours } : {}) });
+              newTask({ projectId, stage: cell.stage, ...(cell.item ? { itemId: cell.item } : {}), ...(st?.assignee ? { assigneeId: st.assignee } : {}), ...(st?.hours ? { hours: st.hours } : {}) });
               setCell(null);
             }}
           />
@@ -669,6 +675,24 @@ export default function ProjectBoard({ projectId }) {
             onCancel={() => setNewTaskFor(null)}
             onCreated={(task) => {
               setNewTaskFor(null);
+              load();
+              setOpenTaskId(task.id);
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal open={starting} onClose={() => setStarting(false)} title={t("erp.tasks.new")} wide>
+        {starting && (
+          <StartWork
+            projectId={projectId}
+            onClose={() => setStarting(false)}
+            onOpenTask={(id) => {
+              setStarting(false);
+              setOpenTaskId(id);
+            }}
+            onStarted={(task) => {
+              setStarting(false);
               load();
               setOpenTaskId(task.id);
             }}

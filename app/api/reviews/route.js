@@ -102,6 +102,7 @@ export async function GET(request) {
           // The team's own rating tags and notes stay inside the team.
           ratings: customer ? [] : r.ratings || [],
           notes: r.notes || "",
+          attachments: customer ? [] : r.attachments || [],
           rejectCause: r.rejectCause || "",
           onBehalf: Boolean(r.onBehalf),
         },

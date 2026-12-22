@@ -27,10 +27,8 @@ const MessageSchema = new mongoose.Schema(
 
 MessageSchema.index({ conversation: 1, createdAt: -1 });
 
-// Messages are kept for 24 hours to save storage: MongoDB removes them through this
-// TTL index, and the daily job (purgeExpiredMessages in lib/messaging.js) removes
-// their uploaded files.
-export const MESSAGE_TTL_SECONDS = 24 * 60 * 60;
-MessageSchema.index({ createdAt: 1 }, { expireAfterSeconds: MESSAGE_TTL_SECONDS });
+// Messages are kept with no time limit (CEO request #60; they used to be removed after
+// 24 hours by a TTL index, dropped from the database when this went live). Senders
+// edit or delete their own; a conversation can be downloaded (…/export).
 
 export default mongoose.models.Message || mongoose.model("Message", MessageSchema);

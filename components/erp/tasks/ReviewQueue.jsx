@@ -20,7 +20,9 @@ import LevelBadge from "@/components/erp/tasks/LevelBadge";
 import { useTaskLookups } from "@/components/erp/tasks/useTaskLookups";
 import { revisionLabel } from "@/components/erp/tasks/taskUi";
 import { SkeletonList } from "@/components/erp/ui/Loading";
+import { MotionList } from "@/components/erp/ui/motion";
 import { EmptyState } from "@/components/erp/ui/DataTools";
+import { MediaList } from "@/components/erp/office/OfficeMedia";
 
 // The Reviews page. Reviewers: work waiting for their level, the reviews they gave, how
 // the department managers reviewed (GM / CEO) and the reviews each employee's work got.
@@ -113,7 +115,7 @@ function Queue({ meId, customer, openId, onOpen, onTabs }) {
         </div>
       )}
       {!loaded && <SkeletonList rows={5} />}
-      <div className={`space-y-2 ${loaded ? "animate-fade-up" : "hidden"}`}>
+      <MotionList className={`space-y-2 ${loaded ? "animate-fade-up" : "hidden"}`}>
         {visible.map((task) =>
           customer ? (
             <CustomerTaskRow key={task.id} task={task} onOpen={() => onOpen(task.id)} />
@@ -125,7 +127,7 @@ function Queue({ meId, customer, openId, onOpen, onTabs }) {
           )
         )}
         {visible.length === 0 && <p className="py-10 text-center text-white/60">{t("erp.tasks.nothingToReview")}</p>}
-      </div>
+      </MotionList>
       {customer ? (
         <CustomerReview task={open} onClose={() => onOpen(null)} onDone={load} />
       ) : (
@@ -355,10 +357,13 @@ function History({ tab, meId, customer, openId, onOpen, onTabs }) {
       {data && (
         <div className="space-y-2">
           {data.entries.map(({ key, task, review }) => (
-            <button
+            // A div, not a button: the voice notes inside it have their own controls (#70).
+            <div
               key={key}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => !customer && task && onOpen(task.id)}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && !customer && task && onOpen(task.id)}
               className={`block w-full rounded-2xl border px-4 py-3 text-start text-sm ${
                 review.decision === "approve" ? "border-emerald-500/20 bg-emerald-500/[0.04]" : "border-red-500/25 bg-red-500/[0.05]"
               } ${customer ? "cursor-default" : "hover:bg-white/[0.05]"}`}
@@ -392,8 +397,13 @@ function History({ tab, meId, customer, openId, onOpen, onTabs }) {
                 </div>
               )}
               {review.notes && <p className="mt-2 whitespace-pre-wrap text-white/75">{review.notes}</p>}
+              {review.attachments?.length > 0 && (
+                <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                  <MediaList items={review.attachments} />
+                </div>
+              )}
               {review.rejectCause && <p className="mt-1 text-xs text-white/60">{t(`erp.tasks.cause.${review.rejectCause}`)}</p>}
-            </button>
+            </div>
           ))}
           {data.entries.length === 0 && <EmptyState compact text={t("erp.reviews.none")} />}
         </div>

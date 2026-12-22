@@ -64,7 +64,10 @@ export async function GET(request) {
     }
   }
   items.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
-  return NextResponse.json({ month, items });
+  // Overtime counted without approval (Settings → HR → Rules, CEO request #57): every
+  // extra hour is paid by itself, so nothing is waiting here (#71). Say so on the page.
+  const mode = !settings.hr.payOvertime ? "unpaid" : settings.hr.overtimeNeedsApproval ? "approval" : "auto";
+  return NextResponse.json({ month, items, mode, canRules: isTopRole(user.role) || isOvertimeAdmin(user) });
 }
 
 // { userId, date, hours, decision: "approve" | "reject", note } → recorded as a decided

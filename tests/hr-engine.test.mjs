@@ -83,4 +83,35 @@ ok("advanced skill (presentation) counted", v(A, "cooperation", "advanced").valu
 ok("design skill = (1 exc − 0 err)/2 reviewed = 50%", v(A, "skills", "design").value === 50);
 ok("software skill floored at 0", v(A, "skills", "software").value === 0);
 ok("ranks + bonus 50/30 split", kpi.results[0].rank === 1 && kpi.results[0].bonus === 50 && kpi.results[1].bonus === 30, JSON.stringify(kpi.results.map((r) => [r.userId, r.score, r.bonus])));
+
+// CEO request #65: paid days off, warning % base and the "hours met" waiver are settings.
+{
+  const hrX = (extra) => ({ ...settings, hr: { ...settings.hr, ...extra } });
+  const leaveArgs = { user: {}, month: "2026-09", punches: [], overrides: [], leaves: [{ type: "annual", from: "2026-09-08", to: "2026-09-08" }], today: "2026-09-09" };
+  const paidDay = computeAttendance({ ...leaveArgs, settings }).days.find((x) => x.date === "2026-09-08");
+  ok("#65 annual leave paid by default", paidDay.credited === 8 && paidDay.counted === 8);
+  const un = computeAttendance({ ...leaveArgs, settings: hrX({ paidDays: { annual_leave: false } }) });
+  const unDay = un.days.find((x) => x.date === "2026-09-08");
+  ok("#65 annual leave unpaid when switched off: no credit, counted as unpaid", unDay.credited === 0 && un.summary.unpaidHours >= 8 && un.summary.unpaidDays >= 1, JSON.stringify(un.summary));
+  const just = computeAttendance({ ...leaveArgs, leaves: [], overrides: [{ date: "2026-09-08", status: "justified_absence" }], settings: hrX({ paidDays: { justified_absence: true } }) });
+  ok("#65 justified absence can be paid", just.days.find((x) => x.date === "2026-09-08").credited === 8);
+  // Payroll: 4 warnings, 5% rule (as Excel), 200 h required, 190 h worked, no absence.
+  const sum = { requiredHours: 200, requiredToDate: 200, overallHours: 190, overallToDate: 190, creditedHours: 190, unpaidHours: 0, unpaidDays: 0, absentDays: 0, warnings: 4, manualBonus: 0 };
+  const base = computePayroll({ salary: { amount: 500 }, summary: sum, settings, closed: true });
+  ok("#65 default: % of base", base.warningDeduction === 25 && base.warningBase === "base", JSON.stringify(base));
+  const earned = computePayroll({ salary: { amount: 500 }, summary: sum, settings: hrX({ warningBase: "earned" }), closed: true });
+  ok("#65 earned: 5% of (500 − 25 missing) = 23.75", earned.warningDeduction === 23.75 && earned.net === 451.25, JSON.stringify(earned));
+  const short = computePayroll({ salary: { amount: 500 }, summary: sum, settings: hrX({ waiveWarningsIfHoursMet: true }), closed: true });
+  ok("#65 waiver doesn't apply when hours are short", short.warningDeduction === 25 && !short.warningsWaived);
+  const met = { ...sum, overallHours: 205, overallToDate: 205 };
+  const w = computePayroll({ salary: { amount: 500 }, summary: met, settings: hrX({ waiveWarningsIfHoursMet: true }), closed: true });
+  ok("#65 hours met: full salary, warnings waived", w.warningDeduction === 0 && w.warningsWaived && w.waivedPercent === 5 && w.warnings === 4, JSON.stringify(w));
+  const off = computePayroll({ salary: { amount: 500 }, summary: met, settings, closed: true });
+  ok("#65 waiver off by default", off.warningDeduction === 25 && !off.warningsWaived);
+  const abs = { ...met, absentDays: 1, unpaidDays: 1, unpaidHours: 8 };
+  const a1 = computePayroll({ salary: { amount: 500 }, summary: abs, settings: hrX({ waiveWarningsIfHoursMet: true }), closed: true });
+  ok("#65 unjustified absence blocks the waiver by default", a1.warningDeduction === 25 && !a1.warningsWaived);
+  const a2 = computePayroll({ salary: { amount: 500 }, summary: abs, settings: hrX({ waiveWarningsIfHoursMet: true, waiveNeedsNoAbsence: false }), closed: true });
+  ok("#65 …unless the CEO allows it", a2.warningDeduction === 0 && a2.warningsWaived);
+}
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");

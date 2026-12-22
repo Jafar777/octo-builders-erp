@@ -13,14 +13,15 @@ const START = ["new", "again", "rejected"]; // new work: starts now with the hou
 const MINE = ["resume", "planned", "redo"]; // theirs already: that one starts
 const ASK = ["taken", "stage", "fixed", "client"]; // someone decides
 
-// "Start work": project → stage → room / drawing. The system says what's already there
+// "Start work": project → task type (the project's stage) → room / drawing. The system says what's already there
 // and what starting means, before anything is started (lib/hybridServer.js). New work
 // starts now with the hours the employee gives (no approval): the task they're on pauses and
 // their planned work moves after it (with a reason). Only a task the CEO fixed goes to the CEO.
-export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
+// `projectId`: start in this project (a project's own page, CEO request #53).
+export default function StartWork({ projectId = "", onStarted, onOpenTask, onClose }) {
   const { t, lang } = useLanguage();
   const [projects, setProjects] = useState(null);
-  const [form, setForm] = useState({ projectId: "", stage: "", title: "", other: "", type: "", hours: "", reason: "", again: "" });
+  const [form, setForm] = useState({ projectId, stage: "", title: "", other: "", type: "", hours: "", reason: "", again: "" });
   const [info, setInfo] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -128,7 +129,7 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
           options={projects.map((p) => ({ value: p.id, label: `${p.code ? `${p.code} · ` : ""}${p.name?.[lang] || p.name?.ar}` }))}
         />
         <Select
-          label={t("erp.tasks.stage")}
+          label={t("erp.startWork.stageType")}
           value={form.stage}
           onChange={(key) => set({ stage: key, title: "", other: "", type: "", again: "", reason: "", hours: "" })}
           placeholder="—"
@@ -148,14 +149,6 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
           />
         )}
         {stage && form.title === "+" && <Input label={t("erp.startWork.newPlaceName")} value={form.other} onChange={(other) => set({ other })} />}
-        {stage && (
-          <Select
-            label={t("erp.tasks.type")}
-            value={form.type || stage.taskType || ""}
-            onChange={(type) => set({ type })}
-            options={(lookups.settings.taskTypes || []).filter((x) => x.key !== "meeting").map((x) => ({ value: x.key, label: x.name?.[lang] }))}
-          />
-        )}
       </div>
 
       {shown && (
@@ -163,6 +156,7 @@ export default function StartWork({ lookups, onStarted, onOpenTask, onClose }) {
           {MINE.includes(shown.outcome) && box("green", <p>{t(running ? "erp.startWork.out.running" : `erp.startWork.out.${shown.outcome}`, { n: shown.task.number })}</p>)}
           {busyElsewhere && box("amber", <p>{t("erp.startWork.pauseFirst", { n: shown.running.number, title: shown.running.title })}</p>)}
           {["working", "taken", "review", "redo_first"].includes(shown.outcome) && box("amber", <p>{t(`erp.startWork.out.${shown.outcome}`, { n: shown.task.number, who: shown.task.assignee })}</p>)}
+          {shown.redoWaiting && shown.outcome !== "redo_first" && box("", <p>{t("erp.startWork.out.redoWaiting", { n: shown.redoWaiting.number })}</p>)}
           {shown.outcome === "stage" && box("amber", <p>{t("erp.startWork.out.stage")}</p>)}
           {shown.outcome === "client" && box("amber", <p>{t("erp.startWork.out.client")}</p>)}
           {shown.outcome === "fixed" && box("amber", <p>{t("erp.startWork.out.fixed", { list: list(shown.fixed) })}</p>)}

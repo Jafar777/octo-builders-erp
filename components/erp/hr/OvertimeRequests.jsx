@@ -1,6 +1,7 @@
 "use client";
 
 import DeleteOrderButton from "@/components/erp/orders/DeleteOrderButton";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Clock, Timer, Trash2, XCircle } from "lucide-react";
@@ -119,7 +120,17 @@ function Unrequested() {
         {month && <MonthPicker month={month} onChange={setMonth} />}
       </div>
       {!data && <SkeletonList rows={3} />}
-      {data && !data.items.length && <EmptyState compact icon={CheckCircle2} text={t("erp.overtime.unrequestedNone")} />}
+      {data && !data.items.length && data.mode && data.mode !== "approval" && (
+        <Card className="space-y-2 border-sky-400/20 bg-sky-500/[0.06]">
+          <p className="text-sm text-sky-100">{t(data.mode === "unpaid" ? "erp.overtime.unrequestedUnpaid" : "erp.overtime.unrequestedAuto")}</p>
+          {data.canRules && (
+            <Link href="/dashboard/hr?tab=rules" className="inline-block text-sm font-medium text-brand-orange hover:underline">
+              {t("erp.overtime.unrequestedRules")}
+            </Link>
+          )}
+        </Card>
+      )}
+      {data && !data.items.length && (!data.mode || data.mode === "approval") && <EmptyState compact icon={CheckCircle2} text={t("erp.overtime.unrequestedNone")} />}
       {data?.items.map((it) => {
         const key = `${it.userId}|${it.date}`;
         return (

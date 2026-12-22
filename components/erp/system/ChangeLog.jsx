@@ -207,7 +207,7 @@ export default function ChangeLog() {
             )}
 
             {tk.kind === "request" && (tk.replies.length > 0 || replying === tk.id) && (
-              <Conversation ticket={tk} me={me} open={replying === tk.id} onSent={() => {
+              <Conversation ticket={tk} me={me} canEdit={data.canAnswer} onChanged={load} open={replying === tk.id} onSent={() => {
                 setReplying(null);
                 load();
               }} />
@@ -227,6 +227,11 @@ export default function ChangeLog() {
                     {t("erp.changes.decline")}
                   </Button>
                 </>
+              )}
+              {data.canAnswer && tk.kind === "request" && tk.status === "done" && (
+                <Button variant="ghost" onClick={() => setClosing(tk)}>
+                  {t("erp.changes.editFix")}
+                </Button>
               )}
               {data.canAnswer && tk.kind === "log" && (
                 <>
@@ -263,11 +268,26 @@ export default function ChangeLog() {
 
 // The conversation on a request: the programmer's questions and comments, the CEO's
 // answers, and (when `open`) a box to reply. The other side is told of each reply.
-function Conversation({ ticket, me, open, onSent }) {
+function Conversation({ ticket, me, canEdit, onChanged, open, onSent }) {
   const { t, lang } = useLanguage();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editing, setEditing] = useState(null); // { id, text } of the programmer's reply being corrected
+
+  async function saveEdit() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/change-log/${ticket.id}`, { method: "PATCH", body: { action: "editReply", replyId: editing.id, text: editing.text } });
+      setEditing(null);
+      onChanged?.();
+    } catch (err) {
+      setError(errorText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function send() {
     setBusy(true);
@@ -294,9 +314,31 @@ function Conversation({ ticket, me, open, onSent }) {
             {t(`erp.changes.from.${r.from}`)}
             {r.by ? ` · ${r.by}` : ""} · {fmt(r.at, lang)}
           </p>
-          <p className="whitespace-pre-wrap text-white/90">{r.text}</p>
+          {editing?.id === r.id ? (
+            <div className="space-y-2 pt-1">
+              <textarea autoFocus rows={3} value={editing.text} onChange={(e) => setEditing({ id: r.id, text: e.target.value })} className={area} />
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setEditing(null)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button onClick={saveEdit} loading={busy} disabled={!editing.text.trim()}>
+                  {t("common.save")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="whitespace-pre-wrap text-white/90">{r.text}</p>
+              {canEdit && r.from === "programmer" && (
+                <button type="button" onClick={() => setEditing({ id: r.id, text: r.text })} className="mt-1 text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline">
+                  {t("erp.changes.edit")}
+                </button>
+              )}
+            </>
+          )}
         </div>
       ))}
+      {!open && <ErrorText>{error}</ErrorText>}
       {open && me && (
         <div className="space-y-2 pt-1">
           <textarea autoFocus rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t(`erp.changes.replyPlaceholder.${me}`)} className={area} />
@@ -316,18 +358,28 @@ function Conversation({ ticket, me, open, onSent }) {
 }
 
 // The programmer closes a request: how it was fixed (required) and what changed.
+// On a request that's already done it edits that answer instead (nobody is told again).
 function FixModal({ ticket, onClose, onDone }) {
   const { t } = useLanguage();
   const [how, setHow] = useState("");
   const [changes, setChanges] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const editing = ticket?.status === "done";
+  const [openedFor, setOpenedFor] = useState(null);
+  // Fill the form each time it opens (an edit starts from the saved answer).
+  if (ticket !== openedFor) {
+    setOpenedFor(ticket);
+    setHow(ticket?.fix?.how || "");
+    setChanges(ticket?.fix?.changes || "");
+    setError("");
+  }
 
   async function save() {
     setBusy(true);
     setError("");
     try {
-      await api(`/api/change-log/${ticket.id}`, { method: "PATCH", body: { action: "done", how, changes } });
+      await api(`/api/change-log/${ticket.id}`, { method: "PATCH", body: { action: editing ? "editFix" : "done", how, changes } });
       setHow("");
       setChanges("");
       onDone();
@@ -340,7 +392,7 @@ function FixModal({ ticket, onClose, onDone }) {
   }
 
   return (
-    <Modal open={Boolean(ticket)} onClose={onClose} title={ticket ? t("erp.changes.fixTitle", { code: ticket.code }) : ""}>
+    <Modal open={Boolean(ticket)} onClose={onClose} title={ticket ? t(editing ? "erp.changes.editFixTitle" : "erp.changes.fixTitle", { code: ticket.code }) : ""}>
       {ticket && (
         <div className="space-y-4">
           <p className="whitespace-pre-wrap rounded-xl bg-white/[0.04] p-3 text-sm text-white/75">{ticket.summary}</p>
@@ -359,7 +411,7 @@ function FixModal({ ticket, onClose, onDone }) {
               {t("common.cancel")}
             </Button>
             <Button onClick={save} loading={busy} disabled={!how.trim()}>
-              {t("erp.changes.fixSave")}
+              {editing ? t("common.save") : t("erp.changes.fixSave")}
             </Button>
           </div>
         </div>

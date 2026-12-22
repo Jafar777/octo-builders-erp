@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRealtimeEvent, userChannelName } from "@/context/RealtimeContext";
 import { api, peekApi } from "@/lib/clientApi";
 import { formatDateTime } from "@/lib/formatTime";
+import { MotionList } from "@/components/erp/ui/motion";
 import { Button, PageHeader } from "@/components/erp/ui/fields";
 import { SkeletonList } from "@/components/erp/ui/Loading";
 import NotificationPreferences from "@/components/erp/notifications/NotificationPreferences";
@@ -91,7 +92,7 @@ export default function NotificationsCenter() {
 
       <SearchBox value={q} onChange={setQ} className="mb-4 w-64" />
       {loading && items.length === 0 && <SkeletonList rows={6} avatar={false} />}
-      <div className="space-y-2">
+      <MotionList className="space-y-2">
         {items.filter((n) => matches(q, n.message?.ar, n.message?.en)).map((n) => (
           <button
             type="button"
@@ -109,7 +110,7 @@ export default function NotificationsCenter() {
           </button>
         ))}
         {!loading && items.length === 0 && <EmptyState compact text={t("notifications.empty")} />}
-      </div>
+      </MotionList>
 
       <div className="mt-5 flex justify-center">
         {hasMore && (

@@ -10,7 +10,7 @@ import User from "@/models/User";
 export async function GET() {
   const user = await requireStaff();
   if (!user || !canDelete(user)) return forbidden();
-  const items = await Trash.collection.find(trashScope(user), { projection: { docs: 0 } }).sort({ deletedAt: -1 }).toArray();
+  const items = await Trash.collection.find({ ...trashScope(user), kind: { $in: ["project", "task"] } }, { projection: { docs: 0 } }).sort({ deletedAt: -1 }).toArray();
   const people = await User.find({ _id: { $in: items.map((i) => i.deletedBy).filter(Boolean) } }, NAME_FIELDS).lean();
   const lang = await viewerLang();
   const names = Object.fromEntries(people.map((p) => [String(p._id), pickName(p, lang)]));

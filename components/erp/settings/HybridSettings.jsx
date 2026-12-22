@@ -62,6 +62,7 @@ export default function HybridSettings({ taskTypes = [] }) {
       </div>
       <p className="text-xs text-white/60">{t("erp.hybrid.kpiHint")}</p>
       <Toggle checked={form.endOfDay} onChange={(endOfDay) => set({ endOfDay })} label={t("erp.hybrid.endOfDay")} />
+      <Toggle checked={Boolean(form.redoFirst)} onChange={(redoFirst) => set({ redoFirst })} label={t("erp.hybrid.redoFirst")} />
       <div>
         <p className="mb-2 text-sm font-medium text-white/70">{t("erp.hybrid.hours")}</p>
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">

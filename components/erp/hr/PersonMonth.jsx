@@ -155,7 +155,13 @@ export function Payslip({ payroll, closed, received = null, canRecord = false, u
         ["base", payroll.base],
         ["absenceDeduction", -(payroll.absenceDeduction || 0), `${payroll.absentDays || 0} · ${hm(payroll.absentHours || 0)} h`],
         ["hoursDeduction", -payroll.hoursDeduction, `${hm(payroll.missingHours)} h`],
-        ["warningDeduction", -payroll.warningDeduction, `${payroll.warnings} · ${payroll.warningPercent}%`],
+        [
+          "warningDeduction",
+          -payroll.warningDeduction,
+          payroll.warningsWaived
+            ? `${payroll.warnings} · ${t("erp.hr.pay65.waivedShort")} (${payroll.waivedPercent}%)`
+            : `${payroll.warnings} · ${payroll.warningPercent}%${payroll.warningPercent && payroll.warningBase === "earned" ? ` ${t("erp.hr.pay65.ofEarned")}` : ""}`,
+        ],
         ["overtimePay", payroll.overtimePay, `${hm(payroll.overtimeHours)} h`],
         ["manualBonus", payroll.manualBonus],
         ["kpiBonus", payroll.kpiBonus],
@@ -237,6 +243,9 @@ export default function PersonMonth({ userId, month, onData }) {
       </div>
     );
   const s = data.attendance.summary;
+  // The first deduction step of the warning rules in Settings (CEO request #56: the
+  // explanation follows the settings, it isn't written in).
+  const firstRule = [...(data.settings?.warningRules || [])].filter((r) => r.percent > 0).sort((a, b) => a.count - b.count)[0] || null;
   const dayName = (d) => dateFormat(locale(lang), { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
   return (
@@ -261,7 +270,7 @@ export default function PersonMonth({ userId, month, onData }) {
         />
         <StatTile label={t("erp.hr.overtime")} value={hm(s.overtimeHours)} />
         <StatTile label={t("erp.hr.lateCount")} value={s.lateCount} />
-        <StatTile label={t("erp.hr.warnings")} value={s.warnings} tone={s.warnings >= 4 ? "text-red-300" : ""} hint={t("erp.hr.warningsHint")} />
+        <StatTile label={t("erp.hr.warnings")} value={s.warnings} tone={firstRule && s.warnings >= firstRule.count ? "text-red-300" : ""} hint={firstRule ? t("erp.hr.warningsHint", { count: firstRule.count, percent: firstRule.percent }) : t("erp.hr.noWarningDeduction")} />
         <StatTile label={t("erp.hr.leaveLeft")} value={data.leave.remaining} hint={`${t("erp.hr.of")} ${data.leave.total}`} />
       </div>
 
@@ -291,7 +300,7 @@ export default function PersonMonth({ userId, month, onData }) {
                   className={`border-t border-white/5 ${DAY_STYLE[d.status] || ""} ${data.canManage && !data.closed ? "cursor-pointer hover:bg-white/[0.05]" : ""}`}
                 >
                   <td className="whitespace-nowrap px-3 py-2 text-white/80">
-                    <span className="inline-block w-10 text-white/60">{dayName(d.date)}</span>
+                    <span className="me-2 inline-block min-w-[4.5rem] text-white/60">{dayName(d.date)}</span>
                     <span dir="ltr">{d.date.slice(5)}</span>
                     {d.ramadan && <span className="ms-1 text-[11px] text-amber-300">☾</span>}
                   </td>

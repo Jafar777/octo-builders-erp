@@ -86,6 +86,13 @@ export async function PATCH(request, { params }) {
     changes.status = body.status;
   }
   if (typeof body.phone === "string") changes.phone = body.phone.trim().slice(0, 30);
+  // The email (it's how they sign in): one account per address (CEO request #50).
+  if (typeof body.email === "string" && body.email.trim().toLowerCase() !== target.email) {
+    const email = body.email.trim().toLowerCase().slice(0, 200);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("invalid_email");
+    if (await User.exists({ email, _id: { $ne: id } })) return fail("email_in_use", 409);
+    changes.email = email;
+  }
   if (typeof body.badgeId === "string") changes.badgeId = body.badgeId.trim().slice(0, 20);
   // One fingerprint ID per person: two people with the same ID would share their punches
   // (HR → Fingerprint moves an ID from one person to another).

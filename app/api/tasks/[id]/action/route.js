@@ -11,7 +11,7 @@ import { replanPaused, setHoursLeft, trackDelays } from "@/lib/projectDelay";
 import { workMsBetween, addWorkHours, cancelNeedsApproval, holdsTime, isRedo, nextWorkMoment } from "@/lib/gantt";
 import { cancelTask, rejectCancel, requestCancel, restoreTask } from "@/lib/taskCancel";
 import { reviewTask, startReview } from "@/lib/taskReview";
-import { claimed, pauseNeedsApproval, pauseRunning, requestPause } from "@/lib/hybridServer";
+import { claimed, hybridSettings, pauseNeedsApproval, pauseRunning, requestPause } from "@/lib/hybridServer";
 import { closeItemsForTask } from "@/lib/officeServer";
 import {
   applyTransition,
@@ -28,6 +28,7 @@ import {
 } from "@/lib/tasks";
 import { nextNumber } from "@/models/Counter";
 import Task from "@/models/Task";
+import WorkRequest from "@/models/WorkRequest";
 import { cleanDelivery, serverDeliveryRequired } from "@/lib/fileServer";
 import User from "@/models/User";
 import Role from "@/models/Role";
@@ -42,8 +43,8 @@ const ASSIGNEE_ACTIONS = ["start", "undo_start", "pause", "resume", "help", "sub
 //   start | resume
 //   pause   { reason }                         → project work: asks the employee's manager
 //                                                (or the CEO); it keeps running until approved
-//   undo_start                                 → a start pressed by mistake (first 15 min):
-//                                                back to its plan as if never started
+//   undo_start                                 → a start pressed by mistake (any time, CEO #68):
+//                                                back to its plan; the hours worked stay counted
 //   cancel  { reason }                         → project work: the GM / CEO cancel it, anyone
 //                                                else asks them; own meetings / personal tasks
 //                                                are cancelled straight away
@@ -173,14 +174,18 @@ async function act(user, id, body) {
     }
     // Stopped by the end of the working day (not by an approved pause): that one goes on
     // first, so the clock stopping overnight isn't a way round the approval.
-    if (!onBehalf && pauseNeedsApproval(user, task)) {
+    // A task that was itself stopped by the end of the day can always go on: with two of
+    // them stopped, each used to wait for the other and neither could (CEO request #47).
+    const stoppedItself = action === "resume" && task.status === "on_hold" && Boolean(task.autoPausedAt);
+    if (!onBehalf && !stoppedItself && pauseNeedsApproval(user, task)) {
       const stopped = await Task.findOne({ assignee: task.assignee, status: "on_hold", autoPausedAt: { $ne: null }, project: { $ne: null }, _id: { $ne: task._id } }, { number: 1 }).lean();
       if (stopped) return fail("resume_paused_first", 409, { number: stopped.number });
     }
   }
-  // Rejected work comes first: with a redo waiting, the next task to start is the redo.
-  // Work already going (paused, waiting for help) can still be resumed and finished.
-  if (action === "start" && task.kind !== "meeting" && !isRedo(task)) {
+  // Rejected work comes first (when the CEO switched it on in Settings): with a redo
+  // waiting, the next task to start is the redo. Work already going (paused, waiting for
+  // help) can still be resumed and finished.
+  if (action === "start" && task.kind !== "meeting" && !isRedo(task) && (await hybridSettings()).redoFirst) {
     const redos = await Task.find({ assignee: task.assignee, status: "todo", revision: { $gt: 0 }, revisionCause: { $nin: ["improvement", "correction"] }, kind: { $ne: "meeting" }, _id: { $ne: task._id }, "legacy.source": { $ne: "excel-redo" } })
       .sort({ createdAt: 1 })
       .lean();
@@ -221,6 +226,8 @@ async function act(user, id, body) {
   // Paused work can only go on after what the employee works on now.
   // Back to its plan: other work it pushed may sit there now, and paused work moves up.
   // Work they started themselves by mistake was never planned: it goes away.
+  // Paused straight away: a pause request still waiting for this task is no longer needed.
+  if (action === "pause") await WorkRequest.updateMany({ task: task._id, kind: "pause", status: "pending" }, { $set: { status: "cancelled", decidedAt: now } });
   if (action === "undo_start" && madeByStart) await cancelTask(task, user, "");
   if (action === "undo_start") {
     const cal = await getWorkCalendar();
@@ -302,8 +309,8 @@ async function act(user, id, body) {
   // Handed-in work releases the stages waiting for it (they don't wait for the review).
   if (action === "submit" && task.project && task.stage) await checkStageHandoffs(task.project, user);
   // Starting (or taking a start back) and handing in can move the projects' expected delivery.
-  if (["start", "undo_start", "submit"].includes(action)) {
-    const cause = { start: "started", undo_start: "start_undone", submit: "submitted" }[action];
+  if (["start", "undo_start", "submit"].includes(action) || (action === "pause" && task.project)) {
+    const cause = { start: "started", undo_start: "start_undone", submit: "submitted", pause: "paused" }[action];
     await trackDelays({ cause, task }, user);
   }
   return NextResponse.json({ task: enriched });

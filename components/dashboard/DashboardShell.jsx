@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { AnimatePresence, motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutGrid,
@@ -29,6 +30,7 @@ import {
   Pin,
   Inbox,
   Contact,
+  MapPinned,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
@@ -46,6 +48,7 @@ import { pageAllowed } from "@/lib/pageAccess";
 import SecurityCard from "@/components/erp/security/SecurityCard";
 import SearchPalette from "@/components/erp/search/SearchPalette";
 import { FeedbackProvider } from "@/components/erp/ui/Feedback";
+import { DashboardMotion, Pop } from "@/components/erp/ui/motion";
 import { ShortcutsButton, ShortcutsHelp, ThemeButton, useShortcuts, WelcomeGuide } from "@/components/dashboard/ShellExtras";
 import { api } from "@/lib/clientApi";
 import { TASK_PAGES } from "@/components/erp/tasks/taskPages";
@@ -55,6 +58,7 @@ import { PROFILE_PAGES } from "@/components/erp/profile/profilePages";
 import { ViewAsBanner, ViewAsButton } from "@/components/dashboard/ViewAs";
 import { BottomTabs, MoreSheet, pickTabs, useActiveTabIntoView } from "@/components/dashboard/MobileNav";
 import ChangeRequestBar from "@/components/erp/system/ChangeRequestBar";
+import LocationBeacon from "@/components/erp/location/LocationBeacon";
 import PageNotifications from "@/components/dashboard/PageNotifications";
 import { entityKey, focusEntities } from "@/components/dashboard/focusEntity";
 import AnimatedBackground from "@/components/erp/appearance/AnimatedBackground";
@@ -124,6 +128,8 @@ const NAV = [
       { href: "/dashboard/settings", key: "settings", icon: Settings, perm: "settings.manage" },
       { href: "/dashboard/website", key: "website", icon: Globe2, perm: "website.manage" },
       { href: "/dashboard/appearance", key: "appearance", icon: Palette, show: (u) => Boolean(u.permissions?.includes("system.health")) },
+      // Live locations: the CEO (and the coder) only, as themselves (CEO change request #61).
+      { href: "/dashboard/live-locations", key: "liveLocations", icon: MapPinned, show: (u) => Boolean(u.isStaff && ["ceo", "coder"].includes(u.role) && !u.actingAs) },
       { href: "/dashboard/system", key: "system", icon: Activity, also: ["/dashboard/audit", "/dashboard/roles"], when: (u) => ["system.health", "audit.view", "roles.manage"].some((p) => u.permissions.includes(p)) },
     ],
   },
@@ -379,16 +385,24 @@ function ShellFrame({ user, traineeIds = [], children }) {
         <Link
           href={link.href}
           aria-current={active ? "page" : undefined}
-          className={`flex items-center gap-3 rounded-xl px-4 ${small ? "py-2" : "py-2.5"} pe-10 text-sm font-medium transition-colors ${
-            active ? "bg-brand-orange text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
+          className={`nav-link relative isolate flex items-center gap-3 rounded-xl px-4 ${small ? "py-2" : "py-2.5"} pe-10 text-sm font-medium transition-colors duration-200 ${
+            active ? "text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
           }`}
         >
-          <Icon size={small ? 16 : 18} />
+          {/* The orange highlight slides from the old page's link to the new one. */}
+          {active && (
+            <motion.span
+              layoutId={`nav-active-${place === "pin" ? "pin" : "main"}`}
+              transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.8 }}
+              className="nav-active absolute inset-0 -z-10 rounded-xl bg-brand-orange"
+            />
+          )}
+          <Icon size={small ? 16 : 18} className="nav-icon shrink-0" />
           <span className="flex-1 truncate">{t(`erp.nav.${link.key}`)}</span>
           {badge > 0 && (
-            <span className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${active ? "bg-white text-brand-orange" : "bg-brand-orange text-white"}`}>
+            <Pop value={badge} className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold ${active ? "bg-white text-brand-orange" : "bg-brand-orange text-white"}`}>
               {badge > 99 ? "99+" : badge}
-            </span>
+            </Pop>
           )}
         </Link>
         {badge === 0 && !link.children && (
@@ -433,9 +447,22 @@ function ShellFrame({ user, traineeIds = [], children }) {
                 className="flex w-full items-center justify-between rounded-lg px-4 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-wider text-white/55 hover:text-white"
               >
                 {t(`erp.nav.group_${g.group}`)}
-                <ChevronDown size={14} className={`transition-transform ${folded ? "-rotate-90 rtl:rotate-90" : ""}`} />
+                <ChevronDown size={14} className={`transition-transform duration-300 ${folded ? "-rotate-90 rtl:rotate-90" : ""}`} />
               </button>
-              {!folded && g.items.map((link) => renderLink(link, g.group))}
+              <AnimatePresence initial={false}>
+                {!folded && (
+                  <motion.div
+                    key="items"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ height: { type: "spring", stiffness: 380, damping: 36 }, opacity: { duration: 0.18 } }}
+                    className="space-y-1 overflow-hidden"
+                  >
+                    {g.items.map((link) => renderLink(link, g.group))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </nav>
           );
         })}
@@ -462,6 +489,7 @@ function ShellFrame({ user, traineeIds = [], children }) {
   );
 
   return (
+    <DashboardMotion enabled={appearance.effects.motion}>
     <FeedbackProvider>
     <div
       className={`erp-root flex min-h-screen bg-brand-navy text-white ${theme === "light" ? "erp-light" : ""} ${animated ? "has-bg" : ""} ${appearance.effects.motion ? "" : "erp-still"}`}
@@ -485,7 +513,7 @@ function ShellFrame({ user, traineeIds = [], children }) {
             while viewing as someone (the request keeps whose view it was). */}
         {(user.role === "ceo" || user.actingAs?.role === "ceo") && (
           <Suspense fallback={null}>
-            <ChangeRequestBar pageKey={pageForPath(pathname)} viewAs={user.actingAs?.role === "ceo" ? user.name || user.email : ""} />
+            <ChangeRequestBar pageKey={pathname.startsWith("/dashboard/live-locations") ? "liveLocations" : pageForPath(pathname)} viewAs={user.actingAs?.role === "ceo" ? user.name || user.email : ""} />
           </Suspense>
         )}
         <header className="erp-topbar sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-white/10 bg-brand-navy/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:px-6 lg:h-16">
@@ -494,7 +522,15 @@ function ShellFrame({ user, traineeIds = [], children }) {
             <Image src="/brand/00-Icon.png" alt="" width={28} height={28} className="h-7 w-7" />
           </Link>
           {/* Where you are: the section and the page. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm lg:px-0">
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={current?.key || "home"}
+            initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="flex min-w-0 flex-1 items-center gap-2 px-2 text-sm lg:px-0"
+          >
             {current && current.key !== "overview" ? (
               <>
                 <span className="hidden text-white/50 sm:inline">{t(`erp.nav.group_${current.group}`)}</span>
@@ -512,7 +548,8 @@ function ShellFrame({ user, traineeIds = [], children }) {
                 {user.name || user.email}
               </span>
             )}
-          </div>
+          </motion.div>
+          </AnimatePresence>
           <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             <span
               title={connected ? t("erp.realtimeOn") : t("erp.realtimeOff")}
@@ -550,6 +587,8 @@ function ShellFrame({ user, traineeIds = [], children }) {
             </>
           )}
         </main>
+        {/* Live locations (#61): an employee's browser sends where they are while the system is open. */}
+        <LocationBeacon user={user} />
       </div>
 
       {/* The floating chat is for large screens; phones have the Messages tab. */}
@@ -590,5 +629,6 @@ function ShellFrame({ user, traineeIds = [], children }) {
     />
     <WelcomeGuide open={guideOpen} onDone={finishGuide} user={user} pages={pages} />
     </FeedbackProvider>
+    </DashboardMotion>
   );
 }

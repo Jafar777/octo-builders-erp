@@ -196,7 +196,7 @@ function PayrollPanel({ data, month, onChanged, settings }) {
                     <>
                       <td className="px-3 py-2.5 tabular-nums">{money(p.base, c, lang)}</td>
                       <td className="px-3 py-2.5 tabular-nums text-red-300">{p.hoursDeduction ? `-${money(p.hoursDeduction, c, lang)}` : "—"}</td>
-                      <td className="px-3 py-2.5 tabular-nums text-red-300">{p.warningDeduction ? `-${money(p.warningDeduction, c, lang)} (${p.warningPercent}%)` : "—"}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-red-300">{p.warningDeduction ? `-${money(p.warningDeduction, c, lang)} (${p.warningPercent}%)` : p.warningsWaived ? <span className="text-emerald-300">{t("erp.hr.pay65.waivedShort")}</span> : "—"}</td>
                       <td className="px-3 py-2.5 tabular-nums text-emerald-300">{p.overtimePay ? money(p.overtimePay, c, lang) : "—"}</td>
                       <td className="px-3 py-2.5 tabular-nums">{p.manualBonus ? money(p.manualBonus, c, lang) : "—"}</td>
                       <td className="px-3 py-2.5 tabular-nums">{p.kpiBonus ? money(p.kpiBonus, c, lang) : "—"}</td>
@@ -243,6 +243,10 @@ function Rules({ settings, onSaved }) {
         <Toggle checked={value.absenceIsWarning} onChange={set("absenceIsWarning")} label={t("erp.hr.rule.absence")} />
         <Toggle checked={value.deductMissingHours} onChange={set("deductMissingHours")} label={t("erp.hr.rule.deductHours")} />
         <Toggle checked={value.payOvertime} onChange={set("payOvertime")} label={t("erp.hr.rule.overtime")} />
+        {value.payOvertime && <Toggle checked={Boolean(value.overtimeNeedsApproval)} onChange={set("overtimeNeedsApproval")} label={t("erp.hr.rule.overtimeApproval")} />}
+        {value.shortageIsWarning && (
+          <Input type="number" min="0" max="240" label={t("erp.hr.rule.shortageGrace")} value={value.shortageGraceMinutes ?? 15} dir="ltr" onChange={(v) => set("shortageGraceMinutes")(Number(v))} />
+        )}
       </div>
       <div className="space-y-3 border-t border-white/10 pt-4">
         <Toggle checked={value.salaryCode !== false} onChange={set("salaryCode")} label={t("erp.hr.rule.salaryCode")} />
@@ -263,6 +267,43 @@ function Rules({ settings, onSaved }) {
         <Button variant="ghost" onClick={() => set("warningRules")([...value.warningRules, { count: 6, percent: 20 }])}>
           <Plus size={16} /> {t("common.add")}
         </Button>
+      </div>
+      {/* CEO request #65: how the salary is calculated — every choice is the CEO's. */}
+      <div className="space-y-3 border-t border-white/10 pt-4">
+        <p className="text-sm font-medium text-white/70">{t("erp.hr.pay65.warningBase")}</p>
+        <div className="flex flex-wrap gap-2">
+          {["base", "earned"].map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => set("warningBase")(k)}
+              className={`rounded-xl border px-3 py-2 text-sm ${(value.warningBase || "base") === k ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-white/60"}`}
+            >
+              {t(`erp.hr.pay65.base_${k}`)}
+            </button>
+          ))}
+        </div>
+        <Toggle checked={Boolean(value.waiveWarningsIfHoursMet)} onChange={set("waiveWarningsIfHoursMet")} label={t("erp.hr.pay65.waive")} />
+        {value.waiveWarningsIfHoursMet && (
+          <Toggle checked={value.waiveNeedsNoAbsence !== false} onChange={set("waiveNeedsNoAbsence")} label={t("erp.hr.pay65.waiveNoAbsence")} />
+        )}
+        <p className="text-xs text-white/60">{t("erp.hr.pay65.waiveHint")}</p>
+      </div>
+      <div className="space-y-3 border-t border-white/10 pt-4">
+        <p className="text-sm font-medium text-white/70">{t("erp.hr.pay65.paidDays")}</p>
+        {[
+          ["annual_leave", true],
+          ["sick_leave", true],
+          ["justified_absence", false],
+        ].map(([k, def]) => (
+          <Toggle
+            key={k}
+            checked={value.paidDays?.[k] ?? def}
+            onChange={(on) => set("paidDays")({ annual_leave: true, sick_leave: true, justified_absence: false, ...(value.paidDays || {}), [k]: on })}
+            label={t(`erp.hr.pay65.paid_${k}`)}
+          />
+        ))}
+        <p className="text-xs text-white/60">{t("erp.hr.pay65.paidHint")}</p>
       </div>
       <ErrorText>{error}</ErrorText>
       {status && <p className="text-sm text-emerald-300">{status}</p>}

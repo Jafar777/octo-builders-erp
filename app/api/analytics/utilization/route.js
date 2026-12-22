@@ -3,6 +3,7 @@ import { reachedIds } from "@/lib/reporting";
 import { hasPermission, requirePermission } from "@/lib/currentUser";
 import { forbidden } from "@/lib/apiUtils";
 import { localParts } from "@/lib/attendance";
+import { attendanceForMonth, cappedTaskHours, hrStaff } from "@/lib/hr";
 import { utilization } from "@/lib/evm";
 import { hourlyRates } from "@/lib/costRates";
 import { pickName, viewerLang } from "@/lib/personName";
@@ -38,11 +39,18 @@ export async function GET(request) {
   const to = new Date(Date.UTC(y, m, 1) + 3 * 3600000);
   const tasks = await Task.find(
     { assignee: { $in: ids }, activeMs: { $gt: 0 }, $or: [{ submittedAt: { $gte: from, $lt: to } }, { submittedAt: null, startedAt: { $gte: from, $lt: to } }] },
-    { assignee: 1, project: 1, activeMs: 1, submittedAt: 1, startedAt: 1 }
+    { assignee: 1, project: 1, activeMs: 1, submittedAt: 1, startedAt: 1, createdAt: 1, status: 1, cancelledAt: 1 }
   ).lean();
-  const worked = tasks
-    .filter((t) => localParts(t.submittedAt || t.startedAt, tz).date.startsWith(month))
-    .map((t) => ({ person: idStr(t.assignee), project: idStr(t.project), hours: t.activeMs / 3600000 }));
+  const inMonth = tasks.filter((t) => localParts(t.submittedAt || t.startedAt, tz).date.startsWith(month));
+  // Timer time, no day counting more than the hours present that day (CEO request #64).
+  // Work still going counts up to now.
+  const now = new Date();
+  const attendance = await attendanceForMonth(await hrStaff({ _id: { $in: ids } }), month, settings);
+  const byPerson = {};
+  for (const t of inMonth) (byPerson[idStr(t.assignee)] ||= []).push(t.submittedAt ? t : { ...t, submittedAt: now });
+  const worked = Object.entries(byPerson).flatMap(([person, list]) =>
+    cappedTaskHours(list, attendance[person]?.days, tz).map(({ task, hours }) => ({ person, project: idStr(task.project), hours }))
+  );
 
   const monthHours = monthWorkHours(month, settings);
   const available = Object.fromEntries(people.map((p) => [idStr(p._id), monthHours]));

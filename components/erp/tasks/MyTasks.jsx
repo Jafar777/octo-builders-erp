@@ -1,6 +1,7 @@
 "use client";
 
 import PageLinks from "@/components/dashboard/PageLinks";
+import { navItemVisible } from "@/components/dashboard/DashboardShell";
 import { TASK_PAGES } from "@/components/erp/tasks/taskPages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -23,6 +24,7 @@ import { useNow } from "@/components/erp/tasks/taskUi";
 import { SkeletonList } from "@/components/erp/ui/Loading";
 import TaskLog from "@/components/erp/tasks/TaskLog";
 import { EmptyState } from "@/components/erp/ui/DataTools";
+import { MotionList } from "@/components/erp/ui/motion";
 
 const TABS = ["active", "submitted", "finished"];
 // The employee's own monthly task log (?tab=log), next to the lists above.
@@ -47,6 +49,8 @@ export default function MyTasks({ meId }) {
   // The task form gives work to others (or is the GM / CEO's planning); an employee's
   // own new task is asked for in "Start work" (the stage's manager gives its hours).
   const plans = canRouteStages(user) || Boolean(user?.permissions?.includes("tasks.assign"));
+  // The GM / CEO's "Task log" button opens the company's log (TASK_PAGES).
+  const companyLog = Boolean(user && navItemVisible(TASK_PAGES.find((p) => p.key === "taskLog"), user));
   const [starting, setStarting] = useState(false);
   useEffect(() => {
     api("/api/tasks/self-start")
@@ -115,25 +119,7 @@ export default function MyTasks({ meId }) {
 
   return (
     <div className={tab === LOG ? "" : "max-w-5xl"}>
-      <PageHeader
-        title={t("erp.nav.tasks")}
-        subtitle={t("erp.tasks.subtitle")}
-        actions={
-          <>
-            <PageLinks pages={TASK_PAGES} current="tasks" />
-            {(canStart || !plans) && (
-              <Button onClick={() => setStarting(true)}>
-                <Plus size={16} /> {t("erp.tasks.new")}
-              </Button>
-            )}
-            {plans && (
-              <Button variant={canStart ? "ghost" : undefined} onClick={() => setCreating(true)}>
-                <Plus size={16} /> {t(canStart ? "erp.startWork.assign" : "erp.tasks.new")}
-              </Button>
-            )}
-          </>
-        }
-      />
+      <PageHeader title={t("erp.nav.tasks")} subtitle={t("erp.tasks.subtitle")} />
 
       {rating && (
         <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4">
@@ -153,7 +139,8 @@ export default function MyTasks({ meId }) {
         </div>
       )}
 
-      <div className="relative mb-6 flex gap-1 border-b border-white/10">
+      {/* The tabs and the page's buttons on one line (CEO request #52). */}
+      <div className="relative mb-6 flex flex-wrap items-center gap-1 border-b border-white/10">
         {TABS.map((key) => (
           <button
             key={key}
@@ -166,15 +153,31 @@ export default function MyTasks({ meId }) {
             {tab === key && <motion.span layoutId="mytasks-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-orange" />}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => changeTab(LOG)}
-          className="relative px-4 py-3 text-sm font-medium text-white/60 data-[active=true]:text-white"
-          data-active={tab === LOG}
-        >
-          {t("erp.tasks.tab.log")}
-          {tab === LOG && <motion.span layoutId="mytasks-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-orange" />}
-        </button>
+        {/* Not twice: whoever has the company's task log opens it from its button. */}
+        {!companyLog && (
+          <button
+            type="button"
+            onClick={() => changeTab(LOG)}
+            className="relative px-4 py-3 text-sm font-medium text-white/60 data-[active=true]:text-white"
+            data-active={tab === LOG}
+          >
+            {t("erp.tasks.tab.log")}
+            {tab === LOG && <motion.span layoutId="mytasks-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-orange" />}
+          </button>
+        )}
+        <div className="ms-auto flex flex-wrap items-center gap-2 py-2">
+          <PageLinks pages={TASK_PAGES} current="tasks" />
+          {(canStart || !plans) && (
+            <Button onClick={() => setStarting(true)}>
+              <Plus size={16} /> {t("erp.tasks.new")}
+            </Button>
+          )}
+          {plans && (
+            <Button variant={canStart ? "ghost" : undefined} onClick={() => setCreating(true)}>
+              <Plus size={16} /> {t(canStart ? "erp.startWork.assign" : "erp.tasks.new")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* The log has its own month, task drawer and data. */}
@@ -186,12 +189,12 @@ export default function MyTasks({ meId }) {
           list.length === 0 && tab === "active" ? null : (
             <section key={key}>
               {tab === "active" && <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-white/60">{t(`erp.tasks.section.${key}`)}</h2>}
-              <div className="space-y-2">
+              <MotionList className="space-y-2">
                 {list.map((task) => (
                   <TaskRow key={task.id} task={task} lookups={lookups} now={now} onOpen={open} projectFirst />
                 ))}
                 {list.length === 0 && <EmptyState compact text={t("erp.tasks.none")} />}
-              </div>
+              </MotionList>
             </section>
           )
         )}

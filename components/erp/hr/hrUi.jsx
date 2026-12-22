@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { locale } from "@/lib/formatTime";
 import { dateFormat, numberFormat } from "@/lib/intlCache";
+import { CountUp } from "@/components/erp/ui/motion";
 
 export const DAY_STYLE = {
   present: "text-emerald-300",
@@ -70,7 +71,9 @@ export function StatTile({ label, value, hint, tone = "" }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <p className="text-xs text-white/50">{label}</p>
-      <p className={`mt-1 text-xl font-bold tabular-nums sm:text-2xl ${tone}`}>{value}</p>
+      <p className={`mt-1 text-xl font-bold tabular-nums sm:text-2xl ${tone}`}>
+        <CountUp value={value} />
+      </p>
       {hint && <p className="mt-0.5 text-xs text-white/60">{hint}</p>}
     </div>
   );

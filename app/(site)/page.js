@@ -1,36 +1,27 @@
 import { getSiteContent, getServices, getProjects } from "@/lib/siteData";
 import HashScrollHandler from "@/components/HashScrollHandler";
-import Hero from "@/components/sections/Hero";
-import Stats from "@/components/sections/Stats";
-import About from "@/components/sections/About";
-import Values from "@/components/sections/Values";
-import Services from "@/components/sections/Services";
-import Process from "@/components/sections/Process";
-import Projects from "@/components/sections/Projects";
-import Clients from "@/components/sections/Clients";
-import Contact from "@/components/sections/Contact";
+import Shell from "@/components/home/Shell";
+import Hero from "@/components/home/Hero";
+import About from "@/components/home/About";
+import Work from "@/components/home/Work";
+import Services from "@/components/home/Services";
+import Process from "@/components/home/Process";
+import Closing from "@/components/home/Closing";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [content, services, projects] = await Promise.all([
-    getSiteContent(),
-    getServices(),
-    getProjects(),
-  ]);
+  const [content, services, projects] = await Promise.all([getSiteContent(), getServices(), getProjects()]);
 
   return (
-    <>
+    <Shell>
       <HashScrollHandler />
-      <Hero data={content.hero} />
-      <Stats data={content.stats} />
-      <About data={content.about} />
-      <Values data={content.values} />
+      <Hero data={content.hero} projects={projects} />
+      <About data={content.about} stats={content.stats} />
+      <Work data={content.projects} items={projects} />
       <Services data={content.services} items={services} />
       <Process data={content.process} />
-      <Projects data={content.projects} items={projects} />
-      <Clients data={content.clients} />
-      <Contact data={content.contact} />
-    </>
+      <Closing clients={content.clients} contact={content.contact} />
+    </Shell>
   );
 }

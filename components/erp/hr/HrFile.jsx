@@ -122,7 +122,6 @@ export function DocumentsCard({ userId, data, onChanged }) {
         ))}
         {data.documents.length === 0 && <p className="text-sm text-white/60">{t("erp.hrFile.noDocuments")}</p>}
       </div>
-      <p className="text-xs text-white/55">{t("erp.hrFile.privacy")}</p>
       <ErrorText>{error}</ErrorText>
     </Card>
   );

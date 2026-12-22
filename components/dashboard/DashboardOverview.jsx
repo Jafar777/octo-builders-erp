@@ -37,6 +37,7 @@ import { EmptyState } from "@/components/erp/ui/DataTools";
 import { Button } from "@/components/erp/ui/fields";
 import OverviewCustomizer, { orderBlocks } from "@/components/dashboard/OverviewCustomizer";
 import QuickNewTask from "@/components/dashboard/QuickNewTask";
+import { CountUp } from "@/components/erp/ui/motion";
 
 // Risk levels: status colours always come with an icon and a label.
 const LEVEL = {
@@ -324,7 +325,9 @@ function OfficePulse({ p }) {
   const { t } = useLanguage();
   const stat = (label, value, tone = "") => (
     <div className="rounded-xl bg-white/[0.04] px-3 py-2">
-      <p className={`text-xl font-bold ${value ? tone : "text-white/70"}`}>{value}</p>
+      <p className={`text-xl font-bold tabular-nums ${value ? tone : "text-white/70"}`}>
+        <CountUp value={value} />
+      </p>
       <p className="text-[11px] text-white/55">{label}</p>
     </div>
   );

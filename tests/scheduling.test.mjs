@@ -1,4 +1,4 @@
-import { barState, cancelNeedsApproval, canUndoStart, freeGaps, gapFrom, heldSpan, makeCalendar, taskSpan, untangle, UNDO_START_MS } from "../lib/gantt.js";
+import { barState, cancelNeedsApproval, canUndoStart, freeGaps, gapFrom, heldSpan, makeCalendar, taskSpan, untangle } from "../lib/gantt.js";
 
 let fails = 0;
 const ok = (name, c, x = "") => { console.log(`${c ? "PASS" : "FAIL"} ${name} ${c ? "" : x}`); if (!c) fails++; };
@@ -32,10 +32,11 @@ ok("a cancelled task never started keeps its planned bar", same(taskSpan(planned
 const spent = { ...planned, startedAt: new Date(at(0, 9)), cancelledAt: new Date(at(0, 11)) };
 ok("a cancelled started task shows the time spent", same(taskSpan(spent), span(0, 9, 11)), show(taskSpan(spent)));
 ok("cancelled tasks get their own bar state", barState(planned) === "cancelled");
-// Undo start: only shortly after pressing it.
+// Undo start: at any time while the work is going on or paused (CEO request #68).
 const started = { status: "in_progress", startedAt: new Date(at(0, 9)) };
-ok("a start can be undone right after", canUndoStart(started, at(0, 9) + UNDO_START_MS - 1000));
-ok("a start can't be undone later", !canUndoStart(started, at(0, 9) + UNDO_START_MS + 1000));
+ok("a start can be undone right after", canUndoStart(started, at(0, 9) + 1000));
+ok("a start can be undone days later too", canUndoStart(started, at(3, 9)));
+ok("a paused task can undo its start", canUndoStart({ ...started, status: "on_hold" }, at(3, 9)));
 ok("a submitted task can't undo its start", !canUndoStart({ ...started, status: "submitted" }, at(0, 9) + 1000));
 // Project work needs the GM / CEO to cancel; own meetings and personal tasks don't.
 ok("project work needs approval to cancel", cancelNeedsApproval({ kind: "task", project: "p" }));
@@ -80,3 +81,4 @@ ok("a clean schedule stays as it is", out.size === 0);
 
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");
 if (fails) process.exit(1);
+

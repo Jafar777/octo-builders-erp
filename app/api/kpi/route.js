@@ -7,6 +7,7 @@ import { kpiConfigFor } from "@/lib/kpi/config";
 import { getSettings } from "@/lib/settings";
 import { bonusStanding } from "@/lib/bonus";
 import { userDepartments } from "@/lib/scope";
+import HrMonth from "@/models/HrMonth";
 
 function previousMonths(month, count) {
   const [y, m] = month.split("-").map(Number);
@@ -37,11 +38,21 @@ export async function GET(request) {
   const canBoard = hasPermission(user, "kpi.view");
   const visible = canBoard ? new Set((await staffInScope(user, "kpi.view")).map((s) => s.id)) : new Set([user.id]);
 
+  // The score to aim for (CEO request #63): the month's minimum score for a bonus (Bonus
+  // page); a month without one yet uses the last minimum the CEO set; never set → the
+  // KPI settings' target score.
+  const lastMin = current.state.bonusMinScore > 0
+    ? null
+    : await HrMonth.findOne({ month: { $lte: month }, bonusMinScore: { $gt: 0 } }, { bonusMinScore: 1 }).sort({ month: -1 }).lean();
+  const config = kpiConfigFor(settings.kpi, month);
+  const target = current.state.bonusMinScore > 0 ? current.state.bonusMinScore : lastMin?.bonusMinScore || config.target;
+
   return NextResponse.json({
     month,
     closed: current.state.closed,
+    target,
     bonusCurrency: current.state.bonusCurrency || settings.currencies.base,
-    config: kpiConfigFor(settings.kpi, month),
+    config,
     person: row?.staff || null,
     kpi: row?.kpi || null,
     // What this person needs for each bonus place this month.

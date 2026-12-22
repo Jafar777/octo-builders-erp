@@ -96,14 +96,14 @@ export default function KpiView({ initialMonth, meId }) {
         <div className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
             <Card className="flex items-center gap-5">
-              <ScoreRing score={kpi.score} target={data.config.target} />
+              <ScoreRing score={kpi.score} target={data.target ?? data.config.target} />
               <div>
                 <p className="text-lg font-semibold">{data.person?.name}</p>
                 <p className="text-2xl font-bold text-brand-orange">{kpi.grade?.[lang]}</p>
                 <p className="mt-1 text-sm text-white/60">
                   {t("erp.kpi.rank")} <span className="font-semibold text-white">{kpi.rank}</span> / {kpi.of}
                 </p>
-                <p className="text-xs text-white/60">{t("erp.kpi.target", { target: data.config.target })}</p>
+                <p className="text-xs text-white/60">{t("erp.kpi.target", { target: data.target ?? data.config.target })}</p>
                 {kpi.bonus > 0 && <p className="mt-1 text-sm text-emerald-300">{t("erp.kpi.bonusShare")}: {money(kpi.bonus, data.bonusCurrency, lang)}</p>}
                 {data.closed && <p className="mt-1 text-xs text-white/60">{t("erp.hr.closed")}</p>}
               </div>

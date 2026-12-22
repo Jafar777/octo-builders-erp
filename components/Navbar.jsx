@@ -76,7 +76,7 @@ export default function Navbar() {
     <motion.header
       initial={false}
       animate={{
-        backgroundColor: transparent ? "rgba(15,35,49,0)" : "rgba(15,35,49,0.75)",
+        backgroundColor: transparent ? "rgba(15,35,49,0)" : "rgba(15,35,49,0.92)",
         boxShadow: transparent ? "0 0 0 rgba(0,0,0,0)" : "0 8px 30px rgba(0,0,0,0.35)",
         backdropFilter: transparent ? "blur(0px)" : "blur(16px)",
       }}
@@ -85,7 +85,7 @@ export default function Navbar() {
       data-scrolled={!transparent}
       style={{ borderBottomColor: transparent ? "rgba(255,255,255,0)" : "rgba(255,255,255,0.08)" }}
     >
-      <nav className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <nav className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-12">
         <Link
           href="/"
           onClick={handleMainClick}

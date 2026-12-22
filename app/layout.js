@@ -11,6 +11,7 @@ import {
   IBM_Plex_Sans_Arabic,
   Inter,
   JetBrains_Mono,
+  Jost,
   Lalezar,
   Lexend,
   Marhey,
@@ -73,7 +74,10 @@ const amiri = Amiri({ variable: "--font-amiri", subsets: ["arabic", "latin"], we
 const marhey = Marhey({ variable: "--font-marhey", subsets: ["arabic", "latin"], preload: false, display: "swap" });
 const baloo = Baloo_Bhaijaan_2({ variable: "--font-baloo", subsets: ["arabic", "latin"], preload: false, display: "swap" });
 const lalezar = Lalezar({ variable: "--font-lalezar", subsets: ["arabic", "latin"], weight: "400", preload: false, display: "swap" });
-const extraFonts = [inter, poppins, rubik, spaceGrotesk, nunito, quicksand, lexend, playfair, orbitron, jetbrains, firaCode, cairo, almarai, ibmPlexArabic, notoKufi, readex, changa, elMessiri, reemKufi, amiri, marhey, baloo, lalezar];
+// Geometric Latin face of the public homepage (close to the ARCHITECTS lettering of the logo).
+const jost = Jost({ variable: "--font-jost", subsets: ["latin"], weight: ["300", "400", "500", "600"], preload: false, display: "swap" });
+
+const extraFonts = [jost, inter, poppins, rubik, spaceGrotesk, nunito, quicksand, lexend, playfair, orbitron, jetbrains, firaCode, cairo, almarai, ibmPlexArabic, notoKufi, readex, changa, elMessiri, reemKufi, amiri, marhey, baloo, lalezar];
 
 export const metadata = {
   title: "Octo Builders",

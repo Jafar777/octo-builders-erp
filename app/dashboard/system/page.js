@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getCurrentUser, hasPermission } from "@/lib/currentUser";
 import { canImportLegacy } from "@/lib/legacySync";
 import { canSeeChangeLog } from "@/lib/changeLog";
+import { canManageAllData } from "@/lib/allData";
 import { CODER_ROLE, isHiddenRole } from "@/lib/permissions";
 import { loadRolesWithCounts } from "@/lib/roles";
 import SystemCenter from "@/components/erp/system/SystemCenter";
@@ -17,6 +18,8 @@ export default async function SystemPage() {
     hasPermission(user, "system.health") && "health",
     // Storage: sizes, files, downloads and clean-up (CEO change request #31).
     hasPermission(user, "system.health") && "storage",
+    // All data: every record, to edit, add or delete (CEO change request #48).
+    canManageAllData(user) && "data",
     managesRoles && "roles",
     hasPermission(user, "audit.view") && "audit",
     canSeeChangeLog(user) && "changes",

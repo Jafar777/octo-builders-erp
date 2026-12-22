@@ -47,6 +47,28 @@ export async function PATCH(request, { params }) {
   }
   if (!programmer) return forbidden();
 
+  // The programmer corrects what they wrote: one of their own replies { replyId, text },
+  // or the answer on a finished request { how, changes }. Nobody is told again.
+  if (body.action === "editReply") {
+    const reply = ticket.replies.id(isObjectId(body.replyId) ? body.replyId : null);
+    if (!reply || reply.from !== "programmer") return notFound();
+    const text = clip(body.text, 4000);
+    if (!text) return fail("change_reply_required");
+    reply.text = text;
+    await ticket.save();
+    await audit(user, "change.reply_edited", { entityType: "change", entityId: ticket._id, summary: `${code} ${text.slice(0, 80)}` });
+    return NextResponse.json({ ticket: (await serializeTickets([ticket.toObject()]))[0] });
+  }
+  if (body.action === "editFix") {
+    if (ticket.kind !== "request" || ticket.status !== "done") return fail("invalid_request");
+    const how = clip(body.how, 4000);
+    if (!how) return fail("change_fix_required");
+    ticket.set({ "fix.how": how, "fix.changes": clip(body.changes, 4000) });
+    await ticket.save();
+    await audit(user, "change.fix_edited", { entityType: "change", entityId: ticket._id, summary: `${code} ${how.slice(0, 80)}` });
+    return NextResponse.json({ ticket: (await serializeTickets([ticket.toObject()]))[0] });
+  }
+
   if (ticket.kind === "log") {
     if (body.action !== "edit") return fail("invalid_request");
     const summary = clip(body.summary, 4000);

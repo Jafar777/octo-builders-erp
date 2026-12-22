@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, Trash2, X, XCircle } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { API_DONE_EVENT } from "@/lib/clientApi";
+import { MotionList } from "@/components/erp/ui/motion";
 
 // The dashboard's feedback layer:
 //  - toasts: a short message after every action ("Saved", "Deleted"), with an optional
@@ -97,11 +98,11 @@ export function FeedbackProvider({ children }) {
       {children}
       {mounted &&
         createPortal(
-          <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[95] flex flex-col items-center gap-2 px-4 lg:bottom-6">
+          <MotionList aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[95] flex flex-col items-center gap-2 px-4 lg:bottom-6">
             {toasts.map((x) => (
               <ToastItem key={x.id} item={x} onClose={() => dismiss(x.id)} />
             ))}
-          </div>,
+          </MotionList>,
           document.body
         )}
       {ask && <ConfirmWindow ask={ask} onAnswer={answer} t={t} />}

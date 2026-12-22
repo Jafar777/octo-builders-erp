@@ -61,6 +61,7 @@ export default function KpiConfig() {
         <div className="w-32">
           <Input type="number" label={t("erp.kpi.targetScore")} value={config.target} onChange={(target) => setConfig((c) => ({ ...c, target: Number(target) }))} dir="ltr" />
         </div>
+        <p className="w-full text-xs text-white/50 sm:w-auto sm:max-w-xs">{t("erp.kpi.targetScoreHint")}</p>
         <p className={`text-sm ${total === 100 ? "text-emerald-300" : "text-amber-300"}`}>
           {t("erp.kpi.totalWeight", { total })}
           {total !== 100 && ` — ${t("erp.kpi.normalized")}`}

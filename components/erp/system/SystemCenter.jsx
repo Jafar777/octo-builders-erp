@@ -11,6 +11,7 @@ import LegacyImport from "@/components/erp/system/LegacyImport";
 import RolesManager from "@/components/erp/roles/RolesManager";
 import ChangeLog from "@/components/erp/system/ChangeLog";
 import StorageCenter from "@/components/erp/system/StorageCenter";
+import AllData from "@/components/erp/system/AllData";
 
 // The System page: health, audit log and change log tabs (?tab=health|roles|audit|changes|import).
 export default function SystemCenter({ tabs, roles = [] }) {
@@ -43,6 +44,7 @@ export default function SystemCenter({ tabs, roles = [] }) {
       )}
       {tab === "health" && <SystemHealth embedded />}
       {tab === "storage" && <StorageCenter />}
+      {tab === "data" && <AllData />}
       {tab === "roles" && <RolesManager initialRoles={roles} />}
       {tab === "audit" && <AuditLogView />}
       {tab === "import" && <LegacyImport />}

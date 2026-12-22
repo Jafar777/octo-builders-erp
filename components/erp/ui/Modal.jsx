@@ -49,17 +49,19 @@ export default function Modal({ open, onClose, title, children, wide = false }) 
     <AnimatePresence>
       {open && (
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[70] m-0 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
+          initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
+          animate={{ opacity: 1, backdropFilter: "blur(8px)" }}
+          exit={{ opacity: 0, backdropFilter: "blur(0px)" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="fixed inset-0 z-[70] m-0 flex items-end justify-center bg-black/70 sm:items-center sm:p-6"
           onMouseDown={onClose}
         >
+          {/* Rises and settles with a spring; leaves quicker than it came. */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 30 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, y: 40, scale: 0.94, filter: "blur(6px)" }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" }, transition: { type: "spring", stiffness: 360, damping: 30, mass: 0.9 } }}
+            exit={{ opacity: 0, y: 24, scale: 0.97, filter: "blur(4px)", transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+            style={{ transformOrigin: "50% 100%" }}
             onMouseDown={(e) => e.stopPropagation()}
             ref={box}
             role="dialog"
@@ -84,7 +86,14 @@ export default function Modal({ open, onClose, title, children, wide = false }) 
                 <X size={18} />
               </button>
             </div>
-            <div className="overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5">{children}</div>
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.08, duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5"
+            >
+              {children}
+            </motion.div>
           </motion.div>
         </motion.div>
       )}

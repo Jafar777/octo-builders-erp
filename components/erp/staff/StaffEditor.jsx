@@ -26,6 +26,7 @@ export default function StaffEditor({ person, roles, org, meId, onSaved, onClose
     jobTitle: person.jobTitle || "",
     status: person.status,
     phone: person.phone,
+    email: person.email || "",
     trainee: Boolean(person.trainee),
     managedDepartments: person.managedDepartments || [],
   });
@@ -103,6 +104,7 @@ export default function StaffEditor({ person, roles, org, meId, onSaved, onClose
         <Select label={t("erp.org.branch")} value={form.branch} onChange={set("branch")} options={options(org.branches)} placeholder="—" />
         <Select label={t("erp.org.jobTitle")} value={form.jobTitle} onChange={set("jobTitle")} options={options(org.jobTitles)} placeholder="—" />
         <Input label={t("erp.staff.phone")} value={form.phone} onChange={set("phone")} dir="ltr" />
+        <Input label={t("erp.staff.email")} type="email" value={form.email} onChange={set("email")} dir="ltr" />
       </div>
       {/* A department manager can head other departments too (shown in the organization). */}
       {headsDepartment && (
