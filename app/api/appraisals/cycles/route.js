@@ -34,7 +34,7 @@ export async function POST(request) {
     type: "appraisal.opened",
     recipients: [...new Set(docs.flatMap((d) => [String(d.employee), String(d.reviewer)]))].filter((id) => id !== user.id),
     actor: user,
-    params: { name, date: cycle.dueDate || cycle.to },
+    params: { name, date: cycle.dueDate },
     link: "/dashboard/appraisals",
     entityType: "appraisal_cycle",
     entityId: cycle._id,

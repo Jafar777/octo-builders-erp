@@ -7,7 +7,7 @@ import { notify } from "@/lib/notify";
 import { trackDelays } from "@/lib/projectDelay";
 import { canRouteStages } from "@/lib/projects";
 import { hoursFields, placeForAssignee } from "@/lib/taskSchedule";
-import { cleanDependsOn, enrichTask, enrichTasks, FINAL_STATUSES, logActivity, publishTaskChange, taskTitle } from "@/lib/tasks";
+import { cleanDependsOn, enrichTask, enrichTasks, FINAL_STATUSES, logActivity, publishTaskChange, taskTitles } from "@/lib/tasks";
 import Task from "@/models/Task";
 import User from "@/models/User";
 
@@ -122,7 +122,7 @@ export async function PATCH(request, { params }) {
   }
   if (reassign) {
     const enriched = await enrichTask(task);
-    const params = { actor: user.name || user.email, number: task.number, title: taskTitle(enriched) };
+    const params = { actor: user.name || user.email, number: task.number, title: taskTitles(enriched) };
     await notify({ type: "task.reassigned", recipients: [before], actor: user, params, entityType: "task", entityId: task._id });
     await notify({ type: "task.assigned", recipients: [body.assigneeId], actor: user, params, link: `/dashboard/tasks?task=${task._id}`, entityType: "task", entityId: task._id });
   }

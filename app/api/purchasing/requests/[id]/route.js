@@ -28,8 +28,8 @@ export async function PATCH(request, { params }) {
   const pr = await PurchaseRequest.findById(id);
   if (!pr) return notFound();
   const b = await readJson(request);
-  const tell = async (type, recipients) =>
-    notify({ type, recipients: recipients.filter(Boolean).map(String).filter((r) => r !== user.id), actor: user, params: { actor: user.name || user.email || "", title: pr.title, number: pr.number }, link: "/dashboard/orders?type=purchase", entityType: "purchase", entityId: pr._id });
+  const tell = async (type, recipients, extra = {}) =>
+    notify({ type, recipients: recipients.filter(Boolean).map(String).filter((r) => r !== user.id), actor: user, params: { actor: user.name || user.email || "", title: pr.title, number: pr.number, ...extra }, link: "/dashboard/orders?type=purchase", entityType: "purchase", entityId: pr._id });
 
   if (b.action === "approve" || b.action === "reject") {
     if (pr.status !== "pending" || !canDecidePurchase(user, pr)) return forbidden();
@@ -44,8 +44,8 @@ export async function PATCH(request, { params }) {
     else pr.receivedAt = new Date();
     await pr.save();
     if (b.action === "received") {
-      const task = pr.task ? await Task.findById(pr.task, { assignee: 1 }).lean() : null;
-      await tell("purchase.received", [pr.requestedBy, task?.assignee]);
+      const task = pr.task ? await Task.findById(pr.task, { assignee: 1, number: 1, status: 1 }).lean() : null;
+      await tell("purchase.received", [...new Set([pr.requestedBy, task?.assignee].filter(Boolean).map(String))], { task: task?.status === "todo" ? task.number : "" });
     }
   } else if (b.action === "cancel") {
     if (idStr(pr.requestedBy) !== user.id || pr.status !== "pending") return forbidden();

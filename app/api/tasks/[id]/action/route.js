@@ -24,7 +24,7 @@ import {
   notifyUnblocked,
   openBlockers,
   publishTaskChange,
-  taskTitle,
+  taskTitles,
   managesAssignee,
 } from "@/lib/tasks";
 import { nextNumber } from "@/models/Counter";
@@ -256,14 +256,14 @@ async function act(user, id, body) {
   });
 
   const enriched = await enrichTask(task);
-  const notifyParams = { actor: actorName, number: task.number, title: taskTitle(enriched) };
+  const notifyParams = { actor: actorName, number: task.number, title: taskTitles(enriched) };
   // Started by their manager: the employee is told.
   if (onBehalf) {
     await notify({
       type: "task.started_for_you",
       recipients: [task.assignee.toString()],
       actor: user,
-      params: notifyParams,
+      params: { ...notifyParams, resumed: action === "resume" },
       link: `/dashboard/tasks?task=${task._id}`,
       entityType: "task",
       entityId: task._id,
@@ -376,7 +376,7 @@ async function settingHours(user, task, body, isAssignee) {
       type: "task.hours_changed",
       recipients: [task.assignee.toString()],
       actor: user,
-      params: { actor: user.name || user.email, number: task.number, title: taskTitle(enriched), from, to: hours },
+      params: { actor: user.name || user.email, number: task.number, title: taskTitles(enriched), from, to: hours },
       link: `/dashboard/tasks?task=${task._id}`,
       entityType: "task",
       entityId: task._id,

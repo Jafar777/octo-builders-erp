@@ -1,3 +1,4 @@
+import { getSettings } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import { requireStaff } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils";
@@ -47,7 +48,7 @@ export async function PATCH(request, { params }) {
     type: approve ? "overtime.approved" : "overtime.rejected",
     recipients: [idStr(req.user)],
     actor: user,
-    params: { actor: user.name || user.email, hours, date: req.date },
+    params: { actor: user.name || user.email, hours, date: req.date, unpaid: Boolean((await getSettings()).hr.overtimeNeedsApproval) },
     link: "/dashboard/orders?type=overtime",
     entityType: "overtime",
     entityId: req._id,

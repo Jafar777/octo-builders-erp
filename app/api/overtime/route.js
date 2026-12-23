@@ -63,6 +63,8 @@ export async function GET(request) {
     today,
     requests,
     totals,
+    // Off: every extra hour counts, with or without a request (Settings → HR).
+    approvalNeeded: Boolean(settings.hr.overtimeNeedsApproval),
     canAsk: canAskOvertime(user),
     canDecide: canDecideAny(user),
     // Today's request, if any: asking again updates it while it's pending.
@@ -87,6 +89,7 @@ export async function POST(request) {
   // Their manager decides (the one the chart moved them to, else their department's;
   // the CEO when there's none).
   // (Only those who may approve overtime: anyone else couldn't act on it.)
+  const before = existing?.hours;
   const managers = await holding(await personManagers({ id: user.id, department: user.department }), "overtime.approve");
   const saved = existing
     ? Object.assign(existing, { hours, reason })
@@ -95,12 +98,13 @@ export async function POST(request) {
 
   let recipients = managers;
   if (!recipients.length) recipients = (await User.find({ role: "ceo", status: "active" }, { _id: 1 }).lean()).map((u) => idStr(u._id));
-  if (!existing) {
+  // Changed while it waits: whoever decides hears the new hours.
+  if (!existing || hours !== before) {
     await notify({
       type: "overtime.requested",
       recipients,
       actor: user,
-      params: { actor: user.name || user.email, hours },
+      params: { actor: user.name || user.email, hours, date: today, changed: Boolean(existing) },
       link: "/dashboard/orders?type=waiting",
       entityType: "overtime",
       entityId: saved._id,

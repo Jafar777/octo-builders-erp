@@ -26,7 +26,7 @@ import {
   logActivity,
   publishTaskChange,
   starSummary,
-  taskTitle,
+  taskTitles,
   managesEmployee,
 } from "@/lib/tasks";
 import { nextNumber } from "@/models/Counter";
@@ -257,7 +257,7 @@ export async function POST(request) {
       type: "task.assigned",
       recipients: [assigneeId],
       actor: user,
-      params: { actor: user.name || user.email, number: task.number, title: taskTitle(enriched) },
+      params: { actor: user.name || user.email, number: task.number, title: taskTitles(enriched) },
       link: `/dashboard/tasks?task=${task._id}`,
       entityType: "task",
       entityId: task._id,

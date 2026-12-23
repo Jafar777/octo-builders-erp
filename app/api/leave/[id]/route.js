@@ -100,7 +100,7 @@ export async function PATCH(request, { params }) {
       type: "leave.awaiting_final",
       recipients: await finalApprovers(owner),
       actor: user,
-      params: { actor: user.name || user.email, employee: pickName(employee, "en"), employeeAr: pickName(employee, "ar"), days: leave.days, ...params_ },
+      params: { actor: user.name || user.email, employee: { ar: pickName(employee, "ar"), en: pickName(employee, "en") }, days: leave.days, ...params_ },
       link: "/dashboard/orders?type=waiting",
       entityType: "leave",
       entityId: leave._id,

@@ -20,7 +20,7 @@ import {
   isInvolvedInTask,
   logActivity,
   publishTaskChange,
-  taskTitle,
+  taskTitles,
   managesAssignee,
   managesEmployee,
 } from "@/lib/tasks";
@@ -121,8 +121,9 @@ export async function GET(request, { params }) {
         type: a.type,
         text: review ? "" : a.text,
         data: review ? {} : a.data,
-        actorName: names[a.actor?.toString()] || "—",
-        createdAt: a.createdAt,
+        actorName: names[a.actor?.toString()] || (a.actor ? "—" : lang === "ar" ? "النظام" : "System"),
+        // An automatic stop shows when the clock stopped, not when the job noticed it.
+        createdAt: (a.type === "auto_paused" && a.data?.at) || a.createdAt,
       };
     }),
     history: history.map((h) => ({
@@ -252,7 +253,7 @@ export async function PATCH(request, { params }) {
 
   const enriched = await enrichTask(task);
   if (reassignedFrom) {
-    const params = { actor: user.name || user.email, number: task.number, title: taskTitle(enriched) };
+    const params = { actor: user.name || user.email, number: task.number, title: taskTitles(enriched) };
     await notify({ type: "task.reassigned", recipients: [reassignedFrom], actor: user, params, entityType: "task", entityId: task._id });
     await notify({
       type: "task.assigned",

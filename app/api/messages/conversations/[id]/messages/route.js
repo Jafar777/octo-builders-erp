@@ -152,7 +152,7 @@ export async function POST(request, { params }) {
       actor: user,
       params: {
         actor: user.name || user.email,
-        conversation: conversation.name || (conversation.type === "direct" ? "💬" : conversation.type),
+        conversation: conversation.name || { direct: { ar: "محادثة خاصة", en: "a private chat" }, group: { ar: "مجموعة", en: "a group" }, department: { ar: "محادثة القسم", en: "the department chat" }, announcement: { ar: "الإعلانات", en: "the announcements" } }[conversation.type],
       },
       link: `/dashboard/messages?c=${id}`,
       entityType: "message",

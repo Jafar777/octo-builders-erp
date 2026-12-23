@@ -63,7 +63,7 @@ export default function OvertimeRequests({ embedded = false, only = "" }) {
 
   return (
     <div className="max-w-5xl">
-      {!embedded && !only && <PageHeader title={t("erp.overtime.title")} subtitle={t("erp.overtime.subtitle")} />}
+      {!embedded && !only && <PageHeader title={t("erp.overtime.title")} subtitle={t(data?.approvalNeeded === false ? "erp.overtime.subtitleAuto" : "erp.overtime.subtitle")} />}
       <div className={`mb-5 flex-wrap gap-1 rounded-xl border border-white/10 p-1 ${only ? "hidden" : "flex"}`}>
         {tabs.map((x) => (
           <button key={x} type="button" onClick={() => pick(x)} className={`rounded-lg px-4 py-2 text-sm ${tab === x ? "bg-brand-orange text-white" : "text-white/60 hover:text-white"}`}>
@@ -244,7 +244,7 @@ function Mine({ data, onChanged }) {
             </p>
             <span className="text-xs text-white/50">{t("erp.overtime.today", { date: formatDate(data.today, lang) })}</span>
           </div>
-          <p className="text-xs text-white/50">{t("erp.overtime.askHint")}</p>
+          <p className="text-xs text-white/50">{t(data.approvalNeeded === false ? "erp.overtime.askHintAuto" : "erp.overtime.askHint")}</p>
           {mine && mine.status !== "pending" ? (
             <p className="text-sm text-white/60">{t("erp.overtime.todayDecided")}</p>
           ) : (

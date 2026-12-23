@@ -430,6 +430,18 @@ function ReviewChain({ task }) {
   );
 }
 
+// The history line of an event: some say why it happened.
+function eventKey(a) {
+  if (a.type === "rescheduled") {
+    if (a.data?.notStarted) return "rescheduled_late";
+    if (a.data?.pulled) return "rescheduled_earlier";
+    if (a.data?.code) return "rescheduled_client";
+    return "rescheduled";
+  }
+  if (a.type === "auto_paused" && a.data?.late) return "auto_paused_late";
+  return a.type;
+}
+
 export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpenTask }) {
   const { t, lang } = useLanguage();
   const confirm = useConfirm();
@@ -728,7 +740,7 @@ export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpen
               {task.pushed?.length > 0 && ` · ${t("erp.workRequests.pushedRow", { list: task.pushed.map((n) => `#${n}`).join(" · "), reason: task.startReason })}`}
             </p>
           )}
-          {task.autoPausedAt && <p className="rounded-xl bg-white/5 px-4 py-3 text-sm text-white/70">{t("erp.startWork.autoPaused")}</p>}
+          {task.autoPausedAt && <p className="rounded-xl bg-white/5 px-4 py-3 text-sm text-white/70">{t("erp.startWork.autoPaused", { at: formatDateTime(task.autoPausedAt, lang) })}</p>}
           {task.promisedAt && task.dueAt && new Date(task.promisedAt).getTime() !== new Date(task.dueAt).getTime() && <p className="text-xs text-white/60">{t("erp.startWork.promised", { at: formatDateTime(task.promisedAt, lang) })}</p>}
           {p.canFix ? (
             <Toggle checked={Boolean(task.fixed)} onChange={(v) => patch({ fixed: v })} label={t("erp.startWork.fix")} />
@@ -1004,7 +1016,7 @@ export default function TaskDrawer({ taskId, lookups, onClose, onChanged, onOpen
                   <div className="min-w-0">
                     <p className="text-white/80">
                       <span className="font-medium">{a.actorName}</span>{" "}
-                      <span className="text-white/55">{t(`erp.tasks.event.${a.type}`)}</span>
+                      <span className="text-white/55">{t(`erp.tasks.event.${eventKey(a)}`, { n: a.data?.number || "" })}</span>
                     </p>
                     {a.text && <p className="whitespace-pre-wrap text-white/70">{a.text}</p>}
                     {a.type === "pause_credit" && a.data?.to && (

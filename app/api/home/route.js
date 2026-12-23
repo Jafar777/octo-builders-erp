@@ -1,3 +1,5 @@
+import { getWorkCalendar } from "@/lib/ganttServer";
+import { deviceSilent } from "@/lib/deviceStatus";
 import { NextResponse } from "next/server";
 import { getCurrentUser, hasPermission } from "@/lib/currentUser";
 import { forbidden } from "@/lib/apiUtils";
@@ -182,12 +184,13 @@ export async function GET() {
           // Waiting for HR / GM (requests still with a department manager aren't theirs yet).
           can("leave.approve") ? LeaveRequest.countDocuments({ status: "pending", stage: { $ne: "manager" } }) : 0,
           User.find({ status: "active", contractEnd: { $gte: today, $lte: in30 } }, { ...NAME_FIELDS, contractEnd: 1 }).sort({ contractEnd: 1 }).lean(),
-          AttendanceDevice.find({ active: true }, { name: 1, lastSeenAt: 1 }).lean(),
+          AttendanceDevice.find({ active: true }, { name: 1, lastSeenAt: 1, createdAt: 1 }).lean(),
         ]);
+        const deviceCal = await getWorkCalendar();
         out.hr = {
           pendingLeave,
           contractsEnding: ending.map((u) => ({ id: u._id.toString(), name: pickName(u, lang), date: u.contractEnd })),
-          devicesOffline: devices.filter((d) => !d.lastSeenAt || now - new Date(d.lastSeenAt).getTime() > 6 * 3600000).map((d) => d.name),
+          devicesOffline: devices.filter((d) => deviceSilent(d, now, deviceCal)).map((d) => d.name),
         };
       })()
     );

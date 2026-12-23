@@ -1,3 +1,4 @@
+import { cut } from "@/lib/notifyText";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils";
@@ -25,7 +26,7 @@ export async function PATCH(request, { params }) {
   const body = await readJson(request);
   const now = new Date();
   const code = ticketCode(ticket);
-  const label = ticket.title || ticket.summary.slice(0, 80);
+  const label = ticket.title || cut(ticket.summary, 80);
 
   if (body.action === "reply") {
     if (ticket.kind !== "request" || ticket.status === "withdrawn") return fail("invalid_request");
@@ -38,7 +39,7 @@ export async function PATCH(request, { params }) {
       type: programmer ? "change.replied" : "change.ceo_replied",
       recipients: programmer ? [...new Set([ticket.requestedBy?.toString(), ...(await ceoIds())].filter(Boolean))] : await programmerIds(),
       actor: user,
-      params: { code, title: label, text: text.slice(0, 120) },
+      params: { code, title: label, text: cut(text, 120) },
       link: LINK,
       entityType: "change",
       entityId: ticket._id,

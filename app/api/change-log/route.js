@@ -1,3 +1,4 @@
+import { cut } from "@/lib/notifyText";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/currentUser";
 import { fail, forbidden, readJson } from "@/lib/apiUtils";
@@ -59,7 +60,7 @@ export async function POST(request) {
     type: ceo ? "change.requested" : "change.logged",
     recipients: ceo ? await programmerIds() : await ceoIds(),
     actor: user,
-    params: { code, title: value.title || value.summary.slice(0, 80), page: value.page.label },
+    params: { code, title: value.title || cut(value.summary, 80), page: value.page.label },
     link: LINK,
     entityType: "change",
     entityId: ticket._id,

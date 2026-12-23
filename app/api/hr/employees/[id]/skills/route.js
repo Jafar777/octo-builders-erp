@@ -35,7 +35,7 @@ export async function POST(request, { params }) {
     type: "hr.skill_requested",
     recipients: await skillApprovers(),
     actor: user,
-    params: { actor: user.name || user.email, skill: fresh.join("، ") },
+    params: { actor: user.name || user.email, skill: { ar: fresh.join("، "), en: fresh.join(", ") } },
     link: `/dashboard/staff?person=${id}`,
     entityType: "user",
     entityId: id,

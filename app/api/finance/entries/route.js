@@ -1,3 +1,4 @@
+import { bilingual } from "@/lib/notifyText";
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, readJson } from "@/lib/apiUtils";
@@ -44,7 +45,7 @@ export async function POST(request) {
       type: "finance.payment_received",
       recipients: [...(await usersWithPermission("finance.manage")), project?.manager?.toString()].filter(Boolean),
       actor: user,
-      params: { project: project?.code || project?.name?.en || "", amount: value.amount, currency: value.currency },
+      params: { project: bilingual(project?.name, project?.code || ""), amount: value.amount, currency: value.currency },
       link: `/dashboard/finance?tab=projects&project=${value.project}`,
       entityType: "finance",
       entityId: entry._id,

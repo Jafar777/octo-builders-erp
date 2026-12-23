@@ -1,3 +1,4 @@
+import { cut } from "@/lib/notifyText";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/currentUser";
 import { fail, forbidden, isObjectId, notFound, readJson } from "@/lib/apiUtils";
@@ -51,7 +52,7 @@ export async function PATCH(request, { params }) {
   const tellOffice = async (type) => {
     const recipients = [...new Set([idStr(item.createdBy), ...(await officeStaffIds())])].filter((id) => id && id !== user.id);
     if (item.requester && idStr(item.requester) !== user.id) recipients.push(idStr(item.requester));
-    await notify({ type, recipients: [...new Set(recipients)], actor: user, params: { code, title: item.title, text: text.slice(0, 120), actor: user.name || user.email }, link: item.kind === "admin_request" && !office ? `${OFFICE_LINK}/requests` : OFFICE_LINK, entityType: "office", entityId: item._id });
+    await notify({ type, recipients: [...new Set(recipients)], actor: user, params: { code, title: item.title, text: cut(text, 120), actor: user.name || user.email }, link: item.kind === "admin_request" && !office ? `${OFFICE_LINK}/requests` : OFFICE_LINK, entityType: "office", entityId: item._id });
   };
   const close = (status) => {
     item.status = status;
@@ -110,7 +111,7 @@ export async function PATCH(request, { params }) {
       await item.save();
       // An employee's request answered: they hear it.
       if (item.kind === "admin_request" && b.to === "done" && item.requester) {
-        await notify({ type: "office.admin_done", recipients: [idStr(item.requester)], actor: user, params: { code, title: item.title, text: text.slice(0, 120) }, link: `${OFFICE_LINK}/requests`, entityType: "office", entityId: item._id });
+        await notify({ type: "office.admin_done", recipients: [idStr(item.requester)], actor: user, params: { code, title: item.title, text: cut(text, 120) }, link: `${OFFICE_LINK}/requests`, entityType: "office", entityId: item._id });
       }
       break;
     }

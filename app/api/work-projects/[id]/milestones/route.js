@@ -1,3 +1,4 @@
+import { bilingual } from "@/lib/notifyText";
 import { NextResponse } from "next/server";
 import { hasPermission, requireStaff } from "@/lib/currentUser";
 import { draftMilestoneInvoice } from "@/lib/books";
@@ -115,7 +116,7 @@ export async function PATCH(request, { params }) {
         type: "invoice.drafted",
         recipients: await usersWithPermission("invoices.manage"),
         actor: user,
-        params: { project: project.name?.ar || project.code, milestone: milestone.name, amount: `${invoice.total} ${invoice.currency}` },
+        params: { project: bilingual(project.name, project.code), milestone: milestone.name, amount: `${invoice.total} ${invoice.currency}` },
         link: "/dashboard/finance?tab=invoices",
         entityType: "invoice",
         entityId: invoice._id,

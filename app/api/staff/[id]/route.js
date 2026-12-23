@@ -153,6 +153,7 @@ export async function PATCH(request, { params }) {
         recipients: await usersWithPermissionFor("projects.manage", null),
         actor,
         params: { name: after.name || target.email, n: open },
+        paramsAr: { name: target.nameAr || after.name || target.email },
         link: "/dashboard/projects",
         entityType: "user",
         entityId: id,
